@@ -1,9 +1,43 @@
 /* Onglet Projets : bandeau d'état, assistant de création sur un espace quadrillé (les étapes montent l'une après l'autre), liste des projets.
    Chargé après project.js : remplace la vue « Projets ». */
 (() => {
-const { h, ic, btn, gh, act, ago, S, icons, repos, setupAuto, loading, match, dotOf, toB64, TEMPLATES, upsertVar, VIEWS } = window.DP;
+const { h, ic, btn, gh, act, ago, S, icons, repos, setupAuto, match, dotOf, toB64, TEMPLATES, upsertVar, VIEWS } = window.DP;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const state = (r) => !r ? "" : r.status !== "completed" ? "En cours" : r.conclusion === "success" ? "Prêt" : r.conclusion === "cancelled" ? "Annulé" : "Échec";
+
+/* ---------- Chargement de la création : flou sur le contenu + popup translucide, une étape après l'autre ---------- */
+// Même interface que loading() : step(texte) ajoute une étape (la précédente passe à « terminée »), done(cb) affiche « Accéder au projet », close() ferme.
+function progress(title) {
+  const host = document.querySelector(".content"), page = host.querySelector(".content-body");
+  const sub = h("span", { class: "dp-sub" }, "Merci de patienter…");
+  const head = h("div", { class: "dp-head" }, h("span", { class: "dp-spin", "aria-hidden": "true" }), h("b", { class: "dp-title" }, title), sub);
+  const list = h("ol", { class: "dp-steps" }), foot = h("div", { class: "dp-foot" });
+  const card = h("div", { class: "dp-card", role: "dialog", "aria-modal": "true", "aria-label": title, tabindex: "-1" }, head, list, foot);
+  const o = h("div", { class: "dp-overlay" }, card);
+  let cur = null, closed = false;
+  const finish = () => cur && cur.classList.add("done");
+  const close = () => {
+    if (closed) return;
+    closed = true; page.inert = false; o.classList.add("out");
+    setTimeout(() => { o.remove(); host.classList.remove("dp-busy"); }, 260);
+  };
+  host.classList.add("dp-busy");
+  o.style.top = page.offsetTop + "px";
+  page.inert = true; host.append(o); card.focus({ preventScroll: true });
+  return {
+    step(t) {
+      finish();
+      cur = h("li", { class: "dp-step" }, h("span", { class: "dp-ico", "aria-hidden": "true" }), h("span", {}, t));
+      list.append(cur);
+    },
+    done(onGo) {
+      finish(); head.classList.add("ok"); sub.textContent = "Ton projet est prêt.";
+      const go = btn("Accéder au projet", "arrow-right", () => { close(); if (onGo) onGo(); }, "primary");
+      foot.append(go); icons(); go.focus();
+    },
+    close,
+  };
+}
 
 /* ---------- Assistant de création ---------- */
 const FLOW = {
@@ -131,7 +165,7 @@ function wizard() {
     const run = btn("Déployer", "rocket", () => act(async () => {
       let n = "";
       if (!gh_) { n = name.value.trim(); if (!/^[\w.-]+$/.test(n)) throw new Error("Nom invalide (lettres, chiffres, - _ .)."); }
-      const L = loading(gh_ ? "Déploiement de " + D.repo.split("/")[1] : "Création de " + n, gh_ ? 4 : 6);
+      const L = progress(gh_ ? "Déploiement de " + D.repo.split("/")[1] : "Création de " + n);
       try {
         let full = D.repo;
         if (gh_) {
@@ -139,8 +173,9 @@ function wizard() {
           for (const x of F) if (x.i.value.trim()) await upsertVar(D.repo, x.k, x.i.value.trim());
           await setupAuto(D.repo, L);
         } else full = (await createSite(n, L, D)).full_name;
-        L.done(); S.repos = null;
-        await sleep(700); L.close(); window.DP.setProject(full, "Déploiements");
+        S.repos = null;
+        // La popup reste affichée : « Accéder au projet » la ferme puis ouvre le projet.
+        L.done(() => window.DP.setProject(full, "Déploiements"));
       } catch (e) { L.close(); throw e; }
     }), "primary");
     const p = pane("Configurer et déployer", gh_ ? "Règle ton projet puis déploie-le sur GitHub Pages." : "Donne un nom à ton projet : le dépôt GitHub et le site sont créés pour toi.",
