@@ -115,12 +115,12 @@ a.cf-li:hover{background:var(--soft)}.cf-li+.cf-li{border-top:1px solid var(--li
 .section.nav::-webkit-scrollbar,.section.nav *::-webkit-scrollbar{display:none;width:0;height:0}
 
 /* ===== Recherche globale ===== */
-.cf-sres{position:fixed;z-index:70;width:420px;max-width:calc(100vw - 16px);max-height:380px;overflow:auto;padding:6px;border:1px solid var(--line);border-radius:10px;background:var(--surface);box-shadow:0 12px 32px rgba(0,0,0,.14);scrollbar-width:thin;transform-origin:top right;animation:cf-drop .16s ease-out}
-.cf-sgroup{padding:8px 10px 4px;font-size:.72rem;color:var(--cf-mut)}
-.cf-sitem{display:flex;align-items:center;gap:9px;width:100%;height:34px;padding:0 10px;border:0;border-radius:6px;background:none;color:var(--ink);font:inherit;font-size:.82rem;text-align:left;cursor:pointer}
+.cf-sres{position:fixed;z-index:70;box-sizing:border-box;max-width:calc(100vw - 16px);max-height:380px;overflow:auto;padding:8px;display:flex;flex-direction:column;gap:6px;border:1px solid var(--line);border-radius:10px;background:var(--surface);box-shadow:0 12px 32px rgba(0,0,0,.14);scrollbar-width:thin;transform-origin:top center;animation:cf-drop .16s ease-out}
+.cf-sgroup{padding:6px 4px 0;font-size:.72rem;color:var(--cf-mut)}
+.cf-sitem{display:flex;align-items:center;gap:9px;flex:none;width:100%;height:38px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;font-size:.82rem;text-align:left;cursor:pointer}
 .cf-sitem span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cf-sitem svg{width:15px;height:15px;color:var(--cf-mut);flex:none}
 .cf-sitem code{font:.72rem ui-monospace,Menlo,monospace;color:var(--cf-mut)}
-.cf-sitem.on,.cf-sitem:hover{background:var(--soft)}.cf-sitem.on{box-shadow:inset 2px 0 var(--cf-blue)}
+.cf-sitem.on,.cf-sitem:hover{background:var(--soft);border-color:color-mix(in srgb,var(--ink) 22%,var(--line))}
 .cf-sempty{padding:18px;text-align:center;color:var(--cf-mut);font-size:.82rem}
 @keyframes cf-drop{from{opacity:0;transform:translateY(-4px) scale(.98)}}
 
