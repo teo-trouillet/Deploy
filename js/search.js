@@ -28,7 +28,7 @@ function draw() {
   const q = input.value.trim().toLowerCase();
   if (!q || document.activeElement !== input) return (pop.hidden = true);
   const out = build(q); rows = out.filter((x) => !x.group); sel = Math.min(sel, Math.max(0, rows.length - 1));
-  const r = bar.getBoundingClientRect(); Object.assign(pop.style, { top: r.bottom + 6 + "px", left: Math.max(8, r.right - 420) + "px" });
+  const r = bar.getBoundingClientRect(); Object.assign(pop.style, { top: r.bottom + 6 + "px", left: r.left + "px", width: r.width + "px" });
   pop.replaceChildren(...(rows.length ? out.map((x) => x.group ? D.h("div", { class: "cf-sgroup" }, x.group) : D.h("button", { type: "button", role: "option", class: "cf-sitem" + (x === rows[sel] ? " on" : ""), onmousedown: (e) => { e.preventDefault(); pick(x); } }, D.ic(x.i), D.h("span", {}, x.t), x.s && D.h("code", {}, x.s))) : [D.h("div", { class: "cf-sempty" }, "Aucun résultat pour « " + input.value.trim() + " »")]));
   pop.hidden = false; D.icons();
 }
