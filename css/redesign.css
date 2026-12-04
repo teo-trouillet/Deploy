@@ -1,0 +1,158 @@
+/* =====================================================================
+   REFONTE DESIGN — couche finale (toutes les pages de contenu)
+   À charger APRÈS projects.css.
+   Principes : instrument sobre. Encre neutre pour l'action, bleu réservé
+   au focus et à la sélection, bordures fines sans ombres, chiffres
+   tabulaires, un seul mouvement d'entrée par page. Clair et sombre.
+   ===================================================================== */
+.app-view{--r-s:6px;--r-m:10px;--r-l:14px;--sel:color-mix(in srgb,var(--cf-blue) 9%,transparent);font-feature-settings:"cv11","ss03";-webkit-font-smoothing:antialiased}
+.content-body .app-view{max-width:1200px;margin:0 auto;padding:30px 36px 72px}
+
+/* Un seul mouvement : la page entre, ses éléments ne se décalent plus un à un */
+.content-body .app-view :is(.fe-card,.fe-set,.fe-stat,.fe-proj,.fe-head,.fe-row,.fe-log-stat,.fe-deploy-job,.cf-card,.cf-flow,.cf-two,.fe-list>*,.fe-cards>*){animation:none!important}
+.app-view{animation:fe-in .32s cubic-bezier(.2,.7,.2,1) both}
+
+/* ===== Typographie ===== */
+.content-body .app-view>h1{font-size:1.6rem;font-weight:650;letter-spacing:-.032em;line-height:1.2;margin:0 0 6px}
+.content-body .app-view .fe-desc,.content-body .app-view>p{max-width:60ch;margin:0 0 26px;font-size:.88rem;line-height:1.6;color:var(--cf-mut)}
+.content-body .app-view .fe-sec{margin:32px 0 10px;font-size:.8rem;font-weight:600;letter-spacing:0;text-transform:none;color:var(--ink)}
+.fe-meta,.fe-desc{font-size:.78rem}
+.fe-mono,code,.fe-console,.fe-editor{font-variant-ligatures:none}
+.fe-stat b,.fe-mtab b,.cf-metric>b,.fe-log-stat b,.fe-deploy-metric b,time{font-variant-numeric:tabular-nums}
+
+/* ===== En-tête de vue ===== */
+.content-body .app-view .fe-head{margin:0 0 24px;padding:0 0 18px;border-bottom:1px solid var(--line)}
+.fe-title{font-size:1.2rem;font-weight:650;letter-spacing:-.02em}
+.content-header>span{font-size:.8rem;color:var(--cf-mut)}
+
+/* ===== Surfaces : bordure fine, aucune ombre ===== */
+.content-body .app-view :is(.fe-card,.fe-list,.fe-set,.fe-proj,.fe-stat,.fe-stats,.fe-idcard,.fe-emptycard,.fe-filters,.fe-bar,.fe-log-list,.fe-log-toolbar,.fe-log-stat,.fe-log-detail,.fe-deploy-hero,.fe-deploy-metric,.fe-deploy-job,.fe-deploy-picker-card,.cf-card,.cf-strip,.cf-acc,.cf-node){box-shadow:none;border-color:var(--line)}
+.content-body .app-view :is(.fe-card,.fe-set,.fe-idcard,.fe-emptycard,.fe-deploy-hero,.cf-card,.fe-log-detail,.fe-deploy-picker-card){border-radius:var(--r-l)}
+.content-body .app-view :is(.fe-list,.fe-stats,.fe-log-list,.fe-log-toolbar,.fe-filters,.fe-bar,.fe-proj,.fe-deploy-job,.fe-deploy-metric,.fe-log-stat){border-radius:var(--r-m)}
+.fe-card:not(:has(>b:first-child)){padding:20px 22px}
+.fe-card>b:first-child,.cf-card-head{padding:12px 18px;background:var(--cf-strip);font-size:.8rem;font-weight:550;color:var(--cf-mut)}
+.cf-card-head b{font-size:.8rem}
+.fe-deploy-hero,.fe-prodhead{background:var(--surface)}
+.fe-prodfoot,.fe-setfoot{background:var(--cf-strip)}
+.fe-set{margin-bottom:18px}
+.fe-setbody{padding:24px 26px;gap:12px}
+.fe-setbody>b{font-size:1rem;font-weight:600;letter-spacing:-.012em}
+.fe-setfoot{padding:13px 26px;font-size:.78rem}
+
+/* ===== Boutons & champs ===== */
+.fe-btn{height:32px;padding:0 13px;border-radius:var(--r-s);border:1px solid var(--line);background:var(--surface);box-shadow:none;font-size:.78rem;font-weight:500;color:var(--ink)}
+.fe-btn:hover{background:var(--soft);border-color:color-mix(in srgb,var(--ink) 22%,var(--line))}
+.fe-btn.primary,.fe-hero .fe-btn.primary{background:var(--ink);border-color:var(--ink);color:var(--surface)}
+.fe-btn.primary:hover{background:var(--ink);opacity:.86}
+.fe-btn.danger{background:var(--fail);border-color:var(--fail);color:#fff}
+.fe-btn.ghost{background:none;border-color:transparent}.fe-btn.ghost:hover{background:var(--soft)}
+.fe-input,.fe-select{height:34px;border-radius:var(--r-s);border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:.82rem}
+.fe-input::placeholder{color:var(--cf-mut);opacity:.8}
+.fe-input:hover,.fe-select:hover{border-color:color-mix(in srgb,var(--ink) 24%,var(--line))}
+.fe-btn:focus-visible,.fe-input:focus-visible,.fe-select:focus-visible,.fe-editor:focus-visible,.fe-tab:focus-visible,.fe-mtab:focus-visible{outline:0;border-color:var(--cf-blue);box-shadow:0 0 0 3px var(--cf-focus)}
+.fe-select.chip{border-style:solid;height:30px;font-size:.78rem}
+.fe-bar{padding:10px 12px;background:var(--cf-strip)}
+
+/* ===== Lignes & listes : une barre d'encre marque la ligne survolée ===== */
+.fe-list>.fe-row{padding:13px 18px;font-size:.84rem}
+.fe-list>.fe-row::before{background:var(--ink)}
+.fe-row:hover{background:var(--soft)}
+.fe-row .fe-main b{font-weight:550}
+.fe-click:focus-visible{outline:0;box-shadow:inset 2px 0 var(--cf-blue);background:var(--soft)}
+
+/* ===== Statuts ===== */
+.fe-dep .fe-scell,.fe-deploy-status,.fe-log-badge,.fe-badge,.fe-pill,.cf-chip{font-weight:550;letter-spacing:0}
+.fe-pill.prod{background:color-mix(in srgb,var(--cf-blue) 10%,transparent);border-color:color-mix(in srgb,var(--cf-blue) 30%,var(--line));color:var(--cf-blue)}
+.fe-pill.prev{background:color-mix(in srgb,#8250df 10%,transparent);border-color:color-mix(in srgb,#8250df 30%,var(--line));color:#8250df}
+.fe-dot{box-shadow:none}.fe-dot.ok{box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 18%,transparent)}
+
+/* ===== Chiffres clés : le chiffre est l'élément mémorable ===== */
+.content-body .app-view .fe-stats{background:var(--surface)}
+.fe-stats .fe-stat{padding:16px 20px;gap:6px}
+.fe-stats .fe-stat b,.fe-stat b{font-size:1.7rem;font-weight:600;letter-spacing:-.035em;line-height:1.1}
+.fe-stat span,.fe-stat .fe-meta{font-size:.76rem;color:var(--cf-mut)}
+.cf-metric>b{font-size:1.75rem;font-weight:600;letter-spacing:-.035em}
+.fe-mtab b{font-size:1.9rem;font-weight:600;letter-spacing:-.035em}
+.fe-mtab.on{border-bottom-color:var(--ink)}
+.fe-log-stat b{font-size:1.4rem;font-weight:600;letter-spacing:-.025em}
+
+/* ===== Onglets ===== */
+.fe-tabs{gap:4px;margin-bottom:22px}
+.fe-tab{padding:10px 12px;font-size:.8rem;color:var(--cf-mut);border-radius:var(--r-s) var(--r-s) 0 0}
+.fe-tab:hover{color:var(--ink);background:var(--soft)}
+.fe-tab.active{color:var(--ink);border-bottom-color:var(--ink)}
+
+/* ===== Aperçu ===== */
+.fe-prodbody{gap:30px;padding:22px}
+.fe-prodbody .fe-thumb{border-radius:var(--r-m);box-shadow:none;background:var(--surface-2)}
+.fe-kvb>.fe-meta{font-size:.74rem;color:var(--cf-mut)}
+.fe-details .fe-kvb>div{font-size:.88rem;font-weight:500}
+.fe-details a,.cf-dom a{color:var(--cf-blue)}
+.fe-reco{border-radius:var(--r-s);background:var(--surface-2)}
+.fe-reco.done{color:var(--ink);background:var(--sel)}
+.cf-flow,.cf-wz{border-radius:var(--r-l)}
+.cf-dep{padding:12px 18px}
+
+/* ===== Projets : cartes, liste, assistant ===== */
+.fe-cards{gap:14px}
+.fe-proj{padding:18px;gap:14px;background:var(--surface)}
+.fe-proj:hover{transform:none;border-color:color-mix(in srgb,var(--ink) 30%,var(--line));box-shadow:none}
+.fe-proj .fe-pfoot{border-top-color:var(--line-2)}
+.fe-avatar{background:var(--ink);color:var(--surface);box-shadow:none;border-radius:var(--r-s)}
+.fe-pmsg{background:var(--soft);border-radius:var(--r-s)}
+.cf-prj{padding:14px 18px}
+.cf-wz-card{border-radius:var(--r-l);box-shadow:none}
+.cf-wz-opt{border-radius:var(--r-m)}
+.cf-wz-opt:hover,.cf-wz-opt:focus-visible{transform:none}
+.fe-hero{border-radius:var(--r-l)!important;padding:24px 26px}
+
+/* ===== Fichiers & éditeur ===== */
+.fe-crumb{font-size:.8rem;color:var(--cf-mut)}.fe-crumb:last-child{color:var(--ink)}
+.fe-row.fe-click>svg{color:var(--cf-mut)}
+.fe-editor{box-shadow:none;border-radius:var(--r-m);padding:16px 18px;color:var(--ink);background:var(--surface);line-height:1.7}
+
+/* ===== Journaux & déploiements ===== */
+.fe-log-row{padding:13px 14px}
+.fe-log-row.selected{background:var(--sel);border-left-color:var(--cf-blue)}
+.fe-deploy-job.has-error{border-left-width:3px}
+.fe-deploy-hero h3{font-size:1.2rem;letter-spacing:-.03em}
+.fe-deploy-metric{padding:14px 16px}
+
+/* ===== Paramètres & support ===== */
+.fe-secitem{border-radius:var(--r-m)}
+.fe-conn{border-radius:var(--r-m);background:var(--surface-2)}
+.fe-set.fe-danger{border-color:color-mix(in srgb,var(--fail) 40%,var(--line))}
+.fe-danger .fe-setbody>b{color:var(--fail)}
+.fe-danger .fe-setfoot{background:color-mix(in srgb,var(--fail) 7%,var(--surface));border-top-color:color-mix(in srgb,var(--fail) 30%,var(--line))}
+.fe-iconbox{border-radius:var(--r-m);background:var(--surface-2)}
+
+/* ===== États vides : une invitation à agir ===== */
+.fe-empty,.fe-emptycard,.fe-deploy-empty{border:1px dashed color-mix(in srgb,var(--ink) 18%,var(--line));border-radius:var(--r-l);background:var(--surface-2);box-shadow:none}
+.fe-empty{padding:48px 20px;margin:0}
+.fe-emptycard>b,.fe-deploy-empty b{font-size:.95rem;font-weight:600;color:var(--ink)}
+
+/* ===== Thème sombre : couleurs codées en clair dans views.css ===== */
+:root[data-theme="dark"] .fe-overlay{background:rgba(0,0,0,.5)}
+:root[data-theme="dark"] .fe-progress{background:var(--line)}
+:root[data-theme="dark"] .fe-dep .fe-scell{color:#7ee2a0}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]) .fe-overlay{background:rgba(0,0,0,.5)}
+  :root:not([data-theme="light"]) .fe-progress{background:var(--line)}
+  :root:not([data-theme="light"]) .fe-dep .fe-scell{color:#7ee2a0}
+}
+
+/* ===== Défilement ===== */
+.content-body{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--ink) 22%,transparent) transparent}
+.content-body::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--ink) 22%,transparent)}
+
+/* ===== Mobile ===== */
+@media (max-width:800px){
+  .content-body .app-view{padding:20px 16px 88px}
+  .content-body .app-view>h1{font-size:1.35rem}
+  .fe-stats .fe-stat{padding:13px 14px}
+  .fe-stats .fe-stat b,.fe-stat b{font-size:1.35rem}
+  .fe-setbody{padding:18px}.fe-setfoot{padding:12px 18px}
+  .fe-prodbody{padding:16px;gap:18px}
+  .fe-btn{height:36px}.fe-input,.fe-select{height:38px}
+}
+@media (prefers-reduced-motion:reduce){.app-view{animation:none}}
