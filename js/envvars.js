@@ -16,20 +16,32 @@ const KNOWN = {
 const PUBLIC = /^(VITE_|PUBLIC_|NEXT_PUBLIC_|REACT_APP_|GATSBY_|NUXT_PUBLIC_|ASTRO_PUBLIC_)/;
 const byName = (a, b) => a.name.localeCompare(b.name);
 
-// Chiffrement des secrets (libsodium) dans le navigateur, comme dans app.js.
+// Chiffrement des secrets (libsodium). Le build navigateur autonome n'existe pas sur npm : il vient du dépôt GitHub de libsodium.js,
+// servi par jsDelivr (trois miroirs essayés dans l'ordre).
+const SODIUM_SRC = ["https://cdn.jsdelivr.net", "https://fastly.jsdelivr.net", "https://gcore.jsdelivr.net"].map((o) => o + "/gh/jedisct1/libsodium.js@0.7.13/dist/browsers/sodium.js");
+const loadScript = (src) => new Promise((ok, ko) => { const s = h("script", { src, onload: ok, onerror: () => { s.remove(); ko(new Error("échec")); } }); document.head.appendChild(s); });
 let sodiumP;
-const loadSodium = () => (sodiumP ||= new Promise((ok, ko) => {
-  const w = window.sodium;
-  if (w?.crypto_box_seal) return ok(w);
-  const prev = w?.onload;
-  window.sodium = Object.assign(w || {}, { onload: (s) => { prev?.(s); ok(s); } });
-  if (document.querySelector('script[src*="libsodium-wrappers"]')) return;
-  document.head.appendChild(h("script", {
-    src: "https://cdn.jsdelivr.net/npm/libsodium-wrappers@0.7.13/dist/browsers/sodium.js",
-    onerror: () => { sodiumP = null; ko(new Error("Impossible de charger libsodium (réseau ou bloqueur de contenu).")); },
-  }));
-}));
+const loadSodium = () => (sodiumP ||= (async () => {
+  if (window.sodium?.crypto_box_seal) return window.sodium;
+  const ready = new Promise((ok) => { window.sodium = { onload: ok }; });
+  for (const src of SODIUM_SRC) {
+    try {
+      await loadScript(src);
+      const s = await Promise.race([ready, new Promise((_, ko) => setTimeout(() => ko(new Error("délai dépassé")), 15000))]);
+      await (s.ready || window.sodium?.ready);
+      return s;
+    } catch { /* miroir suivant */ }
+  }
+  throw new Error("Impossible de charger libsodium (réseau ou bloqueur de contenu).");
+})().catch((e) => { sodiumP = null; throw e; }));
 async function sealSecret(repo, name, value) {
+  // Avec le backend OAuth, le serveur chiffre lui-même : aucun script externe nécessaire.
+  if (D.S.proxy) {
+    try {
+      const r = await fetch("/api/secrets", { method: "POST", headers: { "Content-Type": "application/json", "X-Requested-With": "deploy" }, body: JSON.stringify({ repo, name, value }) });
+      if (r.ok) return;
+    } catch { /* repli sur le chiffrement dans le navigateur */ }
+  }
   const sodium = await loadSodium(), V = sodium.base64_variants.ORIGINAL;
   const k = await gh(`/repos/${repo}/actions/secrets/public-key`);
   const enc = sodium.to_base64(sodium.crypto_box_seal(sodium.from_string(value), sodium.from_base64(k.key, V)), V);
