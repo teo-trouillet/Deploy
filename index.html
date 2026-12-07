@@ -2,10 +2,12 @@
 <html lang="fr">
 <head>
     <meta charset="UTF-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: https:; font-src https://fonts.gstatic.com; connect-src 'self' https://api.github.com https://dns.google; frame-src https:; base-uri 'none'; form-action 'self' https://github.com; object-src 'none'">
+    <meta name="referrer" content="no-referrer">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="Deploy : un tableau de bord pour déployer et gérer tes sites GitHub Pages.">
     <title>Deploy</title>
-    <script>try{var t=localStorage.getItem("fe_theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+    <script src="js/theme.js"></script>
     <link rel="stylesheet" href="css/shell.css">
     <link rel="stylesheet" href="css/views.css">
     <link rel="stylesheet" href="css/pro.css">
@@ -15,7 +17,7 @@
     <link rel="stylesheet" href="css/envvars.css">
     <meta name="theme-color" content="#111111">
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23111%27/%3E%3Cpath d=%27M16 6l8 14H8z%27 fill=%27%23fff%27/%3E%3C/svg%3E">
-    <script src="https://unpkg.com/lucide@0.469.0"></script>
+    <script src="js/vendor/lucide.min.js"></script>
 </head>
 <body class="loading-screen">
     <section class="section nav">
@@ -204,6 +206,7 @@
         </div>
     </aside>
 
+    <script src="js/workflow.js"></script>
     <script src="js/app.js"></script>
     <script src="js/project.js"></script>
     <script src="js/overview.js"></script>
