@@ -1,7 +1,8 @@
 /* Aperçu façon Cloudflare : bandeau d'état, schéma de flux, métriques, domaines, déploiements, étapes suivantes.
    Chargé après project.js : remplace la vue « Aperçu ». */
 (() => {
-const { h, ic, gh, ago, dur, cur, go, fromB64, icons, VIEWS } = window.DP;
+const { h, ic, btn, gh, ago, dur, cur, go, fromB64, icons, VIEWS } = window.DP;
+const ext = (href, label, icon = "external-link") => h("a", { class: "fe-btn", href, target: "_blank", rel: "noopener" }, ic(icon), label);
 const days = (n) => [...Array(n)].map((_, i) => new Date(Date.now() - (n - 1 - i) * 864e5).toISOString().slice(0, 10));
 const perDay = (runs, ds, f) => ds.map((d) => runs.filter((r) => f(r) && r.created_at.slice(0, 10) === d).length);
 const state = (r) => !r ? "" : r.status !== "completed" ? "run" : r.conclusion === "success" ? "ok" : "fail";

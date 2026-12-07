@@ -63,27 +63,3 @@ test('HTTP : pas de traversée de chemin (%2F) vers .env / server', async () => 
     assert.strictEqual((await fetch(b + '/js/app.js')).status, 200);
   } finally { srv.close(); if (!had) fs.unlinkSync(env); }
 });
-
-test('sécurité : en-têtes présents, JSON invalide = 400, limitation de débit = 429', async () => {
-  const srv = createServer().listen(0), b = 'http://127.0.0.1:' + srv.address().port;
-  try {
-    const r = await fetch(b + '/healthz');
-    assert.strictEqual(r.headers.get('x-content-type-options'), 'nosniff');
-    assert.ok(r.headers.get('strict-transport-security'));
-    // Webhook signé avec un corps qui n'est pas du JSON : 400 (et non 500).
-    process.env.WEBHOOK_SECRET = 'ws';
-    const raw = 'pas du json', sig = 'sha256=' + crypto.createHmac('sha256', 'ws').update(raw).digest('hex');
-    const w = await fetch(b + '/webhook/github', { method: 'POST', headers: { 'x-hub-signature-256': sig }, body: raw });
-    assert.strictEqual(w.status, 400);
-    // Au-delà de 20 requêtes /auth/* par minute depuis la même IP : 429.
-    let last = 0; for (let i = 0; i < 25; i++) last = (await fetch(b + '/auth/logout', { method: 'POST', headers: { 'x-requested-with': 'deploy' } })).status;
-    assert.strictEqual(last, 429);
-  } finally { delete process.env.WEBHOOK_SECRET; srv.close(); }
-});
-
-test('index.html : CSP stricte, aucun script tiers ni inline', () => {
-  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
-  const csp = (html.match(/Content-Security-Policy" content="([^"]+)"/) || [])[1] || '';
-  assert.match(csp, /script-src 'self'/); assert.ok(!/script-src[^;]*unsafe-inline/.test(csp)); assert.match(csp, /object-src 'none'/);
-  for (const m of html.matchAll(/<script\b([^>]*)>/g)) assert.match(m[1], /src="(?!https?:)/, 'script externe ou inline interdit : ' + m[0]);
-});

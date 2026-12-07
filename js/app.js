@@ -86,10 +86,115 @@ async function ghText(path) {
   const r = await fetch((S.proxy ? "/api/gh" : "https://api.github.com") + path, { headers: { Accept: "application/vnd.github+json", ...(S.proxy ? {} : { Authorization: "Bearer " + LS("fe_token") }) } });
   if (r.status === 401) { SET("fe_token"); throw new Error("Token invalide ou expiré : reconnecte-toi."); }
   if (!r.ok) throw new Error("Log indisponible (" + r.status + ")");
-  return (await r.text()).replace(/\x1b\[[0-9;]*m/g, "") /* eslint-disable-line no-control-regex */.replace(/^\d{4}-\d\d-\d\dT[\d:.]+Z /gm, "");
+  return (await r.text()).replace(/\x1b\[[0-9;]*m/g, "").replace(/^\d{4}-\d\d-\d\dT[\d:.]+Z /gm, "");
 }
-// Le workflow installé dans les projets est généré par js/workflow.js (testé séparément).
-const { makeWF } = window.DeployWF;
+// Workflow installé dans les projets : build auto (npm) si package.json, sinon publication telle quelle.
+// Réglable via les variables Actions BUILD_COMMAND et OUTPUT_DIR.
+// Les variables Actions dont le nom commence par un préfixe « public » (VITE_, PUBLIC_, NEXT_PUBLIC_…) sont injectées dans le build ;
+// elles finissent dans le bundle du site : jamais de secret. Les secrets ne sont jamais injectés.
+const PUBLIC_VAR_RE = "^(VITE|PUBLIC|NEXT_PUBLIC|REACT_APP|GATSBY|NUXT_PUBLIC|ASTRO_PUBLIC)_";
+// La production suit la branche par défaut du dépôt (et non plus une liste figée main/master).
+// Variables Actions reconnues : BUILD_COMMAND, OUTPUT_DIR, NODE_VERSION, INSTALL_COMMAND, ROOT_DIR, SPA_FALLBACK, SCHEDULED_REBUILD.
+// Secret optionnel : NOTIFY_WEBHOOK_URL (Discord ou Slack) pour être alerté d'un échec de production.
+const makeWF = (branch = "main") => [
+  "name: Deploy",
+  "on:",
+  "  push:",
+  `    branches: [${JSON.stringify(branch)}]`,
+  "  pull_request:",
+  "    types: [opened, reopened, synchronize, closed]",
+  "  schedule:",
+  "    - cron: '0 4 * * *'",
+  "  workflow_dispatch:",
+  "concurrency: preview-${{ github.ref }}",
+  "permissions:",
+  "  contents: write",
+  "  pull-requests: write",
+  "jobs:",
+  "  deploy:",
+  "    # Le rebuild planifié ne tourne que si la variable SCHEDULED_REBUILD vaut true.",
+  "    if: github.event_name != 'schedule' || vars.SCHEDULED_REBUILD == 'true'",
+  "    runs-on: ubuntu-latest",
+  "    steps:",
+  "      - uses: actions/checkout@v4",
+  "      - uses: actions/setup-node@v4",
+  "        if: github.event.action != 'closed'",
+  "        with:",
+  "          node-version: ${{ vars.NODE_VERSION || '22' }}",
+  "      - uses: oven-sh/setup-bun@v2",
+  "        if: github.event.action != 'closed' && (hashFiles('**/bun.lockb') != '' || hashFiles('**/bun.lock') != '')",
+  "      - name: Cache des dépendances",
+  "        if: github.event.action != 'closed'",
+  "        uses: actions/cache@v4",
+  "        with:",
+  "          path: |",
+  "            ~/.npm",
+  "            ~/.cache/yarn",
+  "            ~/.local/share/pnpm/store",
+  "            ~/.bun/install/cache",
+  "          key: deps-${{ runner.os }}-${{ hashFiles('**/package-lock.json', '**/pnpm-lock.yaml', '**/yarn.lock', '**/bun.lockb', '**/bun.lock') }}",
+  "          restore-keys: deps-${{ runner.os }}-",
+  "      - name: Variables publiques",
+  "        if: github.event.action != 'closed'",
+  "        env:",
+  "          VARS_JSON: ${{ toJSON(vars) }}",
+  "        run: |",
+  "          D=\"EOF_$(openssl rand -hex 8)\"",
+  `          echo "$VARS_JSON" | jq -r --arg d "$D" 'to_entries[] | select(.key | test("${PUBLIC_VAR_RE}")) | (.key + "<<" + $d), .value, $d' >> "$GITHUB_ENV"`,
+  "      - name: Build",
+  "        id: build",
+  "        if: github.event.action != 'closed'",
+  "        env:",
+  "          BUILD_COMMAND: ${{ vars.BUILD_COMMAND }}",
+  "          OUTPUT_DIR: ${{ vars.OUTPUT_DIR }}",
+  "          INSTALL_COMMAND: ${{ vars.INSTALL_COMMAND }}",
+  "          ROOT_DIR: ${{ vars.ROOT_DIR }}",
+  "          SPA_FALLBACK: ${{ vars.SPA_FALLBACK }}",
+  "        run: |",
+  "          ROOT=\"${ROOT_DIR:-.}\"",
+  "          DIR=\"$OUTPUT_DIR\"",
+  "          cd \"$ROOT\"",
+  "          if [ -f package.json ]; then",
+  "            if [ -f pnpm-lock.yaml ]; then PM=pnpm; elif [ -f yarn.lock ]; then PM=yarn; elif [ -f bun.lockb ] || [ -f bun.lock ]; then PM=bun; else PM=npm; fi",
+  "            if [ \"$PM\" = pnpm ] || [ \"$PM\" = yarn ]; then corepack enable; fi",
+  "            if [ -n \"$INSTALL_COMMAND\" ]; then bash -c \"$INSTALL_COMMAND\"",
+  "            elif [ \"$PM\" = pnpm ]; then pnpm install --frozen-lockfile || pnpm install",
+  "            elif [ \"$PM\" = yarn ]; then yarn install --frozen-lockfile || yarn install",
+  "            elif [ \"$PM\" = bun ]; then bun install --frozen-lockfile || bun install",
+  "            else npm ci || npm install; fi",
+  "            if [ -n \"$BUILD_COMMAND\" ]; then bash -c \"$BUILD_COMMAND\"",
+  "            elif grep -q '\"build\"' package.json; then $PM run build; fi",
+  "            if [ -z \"$DIR\" ]; then for d in dist build out public _site; do [ -d \"$d\" ] && DIR=\"$d\" && break; done; fi",
+  "          fi",
+  "          DIR=\"${DIR:-.}\"",
+  "          if [ \"$SPA_FALLBACK\" = true ] && [ -f \"$DIR/index.html\" ]; then cp \"$DIR/index.html\" \"$DIR/404.html\"; fi",
+  "          touch \"$DIR/.nojekyll\"",
+  "          if [ \"$ROOT\" != . ]; then DIR=\"$ROOT/$DIR\"; fi",
+  "          echo \"dir=$DIR\" >> \"$GITHUB_OUTPUT\"",
+  "      - name: Production",
+  "        if: github.event_name != 'pull_request'",
+  "        uses: JamesIves/github-pages-deploy-action@v4",
+  "        with:",
+  "          folder: ${{ steps.build.outputs.dir }}",
+  "          branch: gh-pages",
+  "          clean-exclude: pr-preview/",
+  "          force: false",
+  "      - name: Preview",
+  "        if: github.event_name == 'pull_request'",
+  "        uses: rossjrw/pr-preview-action@v1",
+  "        with:",
+  "          source-dir: ${{ steps.build.outputs.dir }}",
+  "          preview-branch: gh-pages",
+  "          umbrella-dir: pr-preview",
+  "      - name: Alerte en cas d'échec",
+  "        if: failure() && github.event_name != 'pull_request'",
+  "        env:",
+  "          WEBHOOK: ${{ secrets.NOTIFY_WEBHOOK_URL }}",
+  "          MSG: \"Échec du déploiement ${{ github.repository }} (${{ github.ref_name }}) : ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\"",
+  "        run: |",
+  "          [ -n \"$WEBHOOK\" ] || exit 0",
+  "          curl -fsS -X POST -H 'Content-Type: application/json' -d \"$(jq -nc --arg m \"$MSG\" '{content:$m,text:$m}')\" \"$WEBHOOK\" || true",
+].join("\n") + "\n";
 async function setupAuto(repo, L) {
   const m = await gh(`/repos/${repo}`), br = m.default_branch;
   L && L.step("Ajout du workflow de déploiement et de previews");
@@ -98,12 +203,10 @@ async function setupAuto(repo, L) {
   await gh(path, { method: "PUT", body: { message: "Deploy: déploiement auto + previews par PR", content: toB64(makeWF(br)), branch: br, sha } });
   L && L.step("Premier build en cours (30 s à 2 min)");
   if (sha) gh(`/repos/${repo}/actions/workflows/deploy.yml/dispatches`, { method: "POST", body: { ref: br } }).catch(() => {});
-  // Attente de la branche gh-pages avec backoff progressif (2 s → 10 s) : moins de requêtes qu'un polling fixe.
-  for (let i = 0, wait = 2000; ; i++) {
+  for (let i = 0; ; i++) {
     try { await gh(`/repos/${repo}/branches/gh-pages`); break; } catch (e) {
-      if (i >= 22) throw new Error("La branche gh-pages n'existe pas : le build a échoué, regarde l'onglet Déploiements.");
-      await new Promise((r) => setTimeout(r, wait));
-      wait = Math.min(10000, Math.round(wait * 1.35));
+      if (i > 40) throw new Error("La branche gh-pages n'existe pas : le build a échoué, regarde l'onglet Déploiements.");
+      await new Promise((r) => setTimeout(r, 4000));
     }
   }
   L && L.step("Activation de GitHub Pages");
@@ -243,11 +346,9 @@ async function vDomains(root) {
 }
 
 let sodiumP;
-// libsodium est servi depuis js/vendor (CSP : script-src 'self'). Le bundle expose window.sodium et appelle window.__sodiumReady.
 const loadSodium = () => (sodiumP ||= new Promise((ok, ko) => {
-  if (window.sodium?.ready) return window.sodium.ready.then(() => ok(window.sodium), ko);
-  window.__sodiumReady = ok;
-  document.head.appendChild(h("script", { src: "js/vendor/sodium.min.js", onerror: () => { sodiumP = null; ko(new Error("Impossible de charger libsodium (réseau ou bloqueur de contenu).")); } }));
+  window.sodium = { onload: ok };
+  document.head.appendChild(h("script", { src: "https://cdn.jsdelivr.net/npm/libsodium-wrappers@0.7.13/dist/browsers/sodium.js", onerror: () => { sodiumP = null; ko(new Error("Impossible de charger libsodium (réseau ou bloqueur de contenu).")); } }));
 }));
 async function sealSecret(repo, name, value) {
   const sodium = await loadSodium(), V = sodium.base64_variants.ORIGINAL;
@@ -363,7 +464,7 @@ window.Deploy = {
   },
 };
 
-document.querySelectorAll("[data-action]").forEach((b) => b.addEventListener("click", () => window.Deploy.action(b.dataset.action)));
+document.querySelectorAll("[data-action]").forEach((b) => b.addEventListener("click", () => Deploy.action(b.dataset.action)));
 let deb;
 document.querySelector(".search-input").addEventListener("input", (e) => { S.q = e.target.value.toLowerCase(); clearTimeout(deb); deb = setTimeout(() => S.cur && render(S.cur), 250); });
 document.addEventListener("keydown", (e) => {

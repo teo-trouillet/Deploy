@@ -8,27 +8,7 @@ const PAGES_IPS = ['185.199.108.153', '185.199.109.153', '185.199.110.153', '185
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon' };
 const PUBLIC = new Set(['index.html', 'landing.html', 'css', 'js']); // seuls éléments servis à la racine
 const sessions = new Map(), SESSION_TTL = 8 * 3600e3;
-// En production, un secret éphémère invaliderait toutes les sessions à chaque redémarrage : on refuse de démarrer.
-if (!E.SESSION_SECRET) {
-  if (E.NODE_ENV === 'production') { console.error(JSON.stringify({ level: 'fatal', msg: 'SESSION_SECRET est obligatoire en production (voir .env.example).' })); process.exit(1); }
-  console.warn('SESSION_SECRET absent : les sessions seront perdues à chaque redémarrage (voir .env.example).');
-}
-// Journal structuré (une ligne JSON par évènement) ; jamais de token ni de corps de requête.
-const log = (level, msg, extra = {}) => { if (E.NODE_ENV !== 'test') (level === 'error' ? console.error : console.log)(JSON.stringify({ t: new Date().toISOString(), level, msg, ...extra })); };
-
-// Limitation de débit en mémoire (fenêtre glissante simple) par IP et par groupe de routes.
-const hits = new Map();
-const LIMITS = { auth: [20, 60e3], api: [300, 60e3], webhook: [60, 60e3] };
-const limited = (req, group) => {
-  // Derrière un reverse proxy, TRUST_PROXY=1 utilise le premier X-Forwarded-For (sinon tous les clients partageraient l'IP du proxy).
-  const ip = (E.TRUST_PROXY === '1' && String(req.headers['x-forwarded-for'] || '').split(',')[0].trim()) || req.socket.remoteAddress || '?';
-  const [max, win] = LIMITS[group], key = group + ':' + ip, now = Date.now();
-  const h = (hits.get(key) || []).filter((t) => now - t < win); h.push(now); hits.set(key, h);
-  return h.length > max;
-};
-// Purge périodique des sessions expirées et des compteurs de débit (sans bloquer l'arrêt du process).
-const sweep = setInterval(() => { const now = Date.now(); for (const [id, v] of sessions) if (v.exp < now) sessions.delete(id); for (const [k, v] of hits) if (!v.some((t) => now - t < 60e3)) hits.delete(k); }, 10 * 60e3);
-sweep.unref();
+if (!E.SESSION_SECRET) console.warn('SESSION_SECRET absent : les sessions seront perdues à chaque redémarrage (voir .env.example).');
 
 const safeEq = (a, b) => a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
 const sign = (v, s = SECRET) => v + '.' + crypto.createHmac('sha256', s).update(v).digest('base64url');
@@ -47,10 +27,7 @@ async function checkDns(domain, user, r = dns) {
   return out;
 }
 const body = (req, max = 1e6) => new Promise((ok, ko) => { let d = ''; req.on('data', (c) => { d += c; if (d.length > max) { ko(new Error('trop gros')); req.destroy(); } }); req.on('end', () => ok(d)); req.on('error', ko); });
-const SEC = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Frame-Options': 'DENY', 'Strict-Transport-Security': 'max-age=31536000; includeSubDomains', 'Cache-Control': 'no-store' };
-const json = (res, code, o, h = {}) => { res.writeHead(code, { 'Content-Type': 'application/json', ...SEC, ...h }); res.end(JSON.stringify(o)); };
-// JSON.parse sûr : une entrée invalide donne un 400 et non un 500.
-const parseJson = (raw) => { try { return JSON.parse(raw); } catch { return null; } };
+const json = (res, code, o, h = {}) => { res.writeHead(code, { 'Content-Type': 'application/json', ...h }); res.end(JSON.stringify(o)); };
 const session = (req) => { const id = unsign(cookies(req).sid), s = id && sessions.get(id); if (s && s.exp < Date.now()) { sessions.delete(id); return undefined; } return s || undefined; };
 const secure = () => (E.BASE_URL || '').startsWith('https') ? '; Secure' : '';
 const gh = (token, p, opt = {}) => fetch('https://api.github.com' + p, { ...opt, headers: { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', Authorization: 'Bearer ' + token, ...(opt.body ? { 'Content-Type': 'application/json' } : {}) } });
@@ -66,9 +43,6 @@ function createServer() {
   return http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://x'), p = url.pathname, s = session(req);
     try {
-      if (p.startsWith('/auth/') && limited(req, 'auth')) return json(res, 429, { error: 'Trop de requêtes, réessaie dans une minute.' });
-      if (p.startsWith('/api/') && limited(req, 'api')) return json(res, 429, { error: 'Trop de requêtes, réessaie dans une minute.' });
-      if (p === '/webhook/github' && limited(req, 'webhook')) return json(res, 429, { error: 'Trop de requêtes.' });
       if (p === '/auth/login') {
         if (!E.GITHUB_CLIENT_ID) return json(res, 501, { error: 'OAuth non configuré' });
         const st = crypto.randomBytes(16).toString('hex');
@@ -77,7 +51,6 @@ function createServer() {
       }
       if (p === '/auth/callback') {
         if (unsign(cookies(req).st) !== url.searchParams.get('state')) return json(res, 400, { error: 'state invalide' });
-        if (!url.searchParams.get('code')) return json(res, 400, { error: 'code manquant' });
         const t = await (await fetch('https://github.com/login/oauth/access_token', { method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify({ client_id: E.GITHUB_CLIENT_ID, client_secret: E.GITHUB_CLIENT_SECRET, code: url.searchParams.get('code') }) })).json();
         if (!t.access_token) return json(res, 400, { error: 'échange OAuth refusé' });
         const u = await (await gh(t.access_token, '/user')).json(), sid = crypto.randomBytes(24).toString('hex');
@@ -93,8 +66,7 @@ function createServer() {
       if (p === '/webhook/github' && req.method === 'POST') {
         const raw = await body(req);
         if (!E.WEBHOOK_SECRET || !verifySig(E.WEBHOOK_SECRET, raw, req.headers['x-hub-signature-256'])) return json(res, 401, { error: 'signature invalide' });
-        const ev = parseJson(raw); if (!ev) return json(res, 400, { error: 'JSON invalide' });
-        const n = notifyBody(ev);
+        const n = notifyBody(JSON.parse(raw));
         if (n && E.NOTIFY_WEBHOOK_URL) await fetch(E.NOTIFY_WEBHOOK_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(n) }).catch(() => {});
         return json(res, 200, { notified: !!n });
       }
@@ -107,7 +79,7 @@ function createServer() {
         return res.end(r.status === 204 ? undefined : Buffer.from(await r.arrayBuffer()));
       }
       if (p === '/api/secrets' && req.method === 'POST') {
-        const { repo, name, value } = parseJson(await body(req)) || {};
+        const { repo, name, value } = JSON.parse(await body(req));
         if (!/^[\w.-]+\/[\w.-]+$/.test(repo || '') || !/^[A-Z_][A-Z0-9_]*$/.test(name || '') || typeof value !== 'string' || !value) return json(res, 422, { error: 'Nom en MAJUSCULES_ET_TIRETS_BAS et valeur requis.' });
         const r = await sealSecret(s.token, repo, name, value);
         return r.ok ? json(res, 200, { ok: true }) : json(res, r.status, { error: 'GitHub a refusé le secret (droits du token ?).' });
@@ -122,14 +94,10 @@ function createServer() {
       let rel; try { rel = decodeURIComponent(p === '/' ? '/index.html' : p); } catch { return json(res, 404, { error: 'introuvable' }); }
       const file = path.resolve(ROOT, '.' + rel), top = path.relative(ROOT, file).split(path.sep)[0];
       if (rel.includes('\0') || !file.startsWith(ROOT + path.sep) || !PUBLIC.has(top) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) return json(res, 404, { error: 'introuvable' });
-      res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', ...SEC, 'Cache-Control': 'no-cache' });
+      res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Frame-Options': 'DENY' });
       fs.createReadStream(file).pipe(res);
-    } catch (e) {
-      if (e && e.message === 'trop gros') return json(res, 413, { error: 'Requête trop volumineuse' });
-      log('error', 'erreur non gérée', { method: req.method, path: p, err: e && e.message });
-      if (!res.headersSent) json(res, 500, { error: 'Erreur serveur' }); else res.end();
-    }
+    } catch (e) { json(res, 500, { error: 'Erreur serveur' }); }
   });
 }
-module.exports = { createServer, sign, unsign, verifySig, notifyBody, checkDns, parseJson, LIMITS };
-if (require.main === module) createServer().listen(E.PORT || 3000, () => log('info', 'Deploy démarré', { port: +(E.PORT || 3000) }));
+module.exports = { createServer, sign, unsign, verifySig, notifyBody, checkDns };
+if (require.main === module) createServer().listen(E.PORT || 3000, () => console.log('Deploy sur http://localhost:' + (E.PORT || 3000)));
