@@ -156,7 +156,3 @@
   .fe-btn{height:36px}.fe-input,.fe-select{height:38px}
 }
 @media (prefers-reduced-motion:reduce){.app-view{animation:none}}
-
-/* ===== Navigation : groupes qui dépendent d'un projet ===== */
-.nav-group-title.needs-project{opacity:.45;cursor:default}
-.nav-group-title.needs-project .group-chevron{opacity:.5}

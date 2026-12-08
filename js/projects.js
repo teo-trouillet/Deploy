@@ -253,7 +253,7 @@ window.DP.newProject = () => {
 async function vProjects(root) {
   const all = await repos(), rs = all.filter((r) => match(r.full_name, r.description));
   const pages = all.filter((r) => r.has_pages).length, priv = all.filter((r) => r.private).length;
-  root.append(h("div", { class: "cf-strip" }, ic("folders"), h("span", { class: "cf-chip ok" }, `${all.length} projet${all.length > 1 ? "s" : ""}`),
+  root.append(h("div", { class: "cf-strip" }, ic("folder-git-2"), h("span", { class: "cf-chip ok" }, `${all.length} projet${all.length > 1 ? "s" : ""}`),
     h("span", { class: "cf-strip-txt" }, `${pages} avec GitHub Pages actif · ${priv} privé${priv > 1 ? "s" : ""}.`),
     h("span", { class: "cf-strip-end" }, S.user && h("a", { class: "cf-chip", href: "https://github.com/" + S.user.login, target: "_blank", rel: "noopener" }, ic("github"), S.user.login))));
   if (!all.length) root.append(wizard()); // aucun projet : l'assistant reste déplié
