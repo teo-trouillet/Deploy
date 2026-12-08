@@ -470,7 +470,7 @@ document.querySelector(".search-input").addEventListener("input", (e) => { S.q =
 document.addEventListener("keydown", (e) => {
   if (e.key === "/" && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); document.getElementById("searchbar").click(); }
 });
-// Backend optionnel : si /api/me répond, le token reste côté serveur (OAuth) ; sinon mode « token local ».
+// Backend optionnel : si /api/me répond, le token reste côté serveur (OAuth) ; sinon mode « token local ».z
 const localLogin = () => LS("fe_token") && gh("/user").then(setProfile).catch(() => {});
 (location.hostname.endsWith(".github.io") || location.protocol === "file:" ? Promise.reject() : fetch("/api/me")).then((r) => r.json().then((d) => {
   S.backend = !!d.backend; S.oauth = !!d.oauth;
