@@ -1,0 +1,97 @@
+name: Deploy
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    types: [opened, reopened, synchronize, closed]
+  schedule:
+    - cron: '0 4 * * *'
+  workflow_dispatch:
+concurrency: preview-${{ github.ref }}
+permissions:
+  contents: write
+  pull-requests: write
+jobs:
+  deploy:
+    # Le rebuild planifié ne tourne que si la variable SCHEDULED_REBUILD vaut true.
+    if: github.event_name != 'schedule' || vars.SCHEDULED_REBUILD == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        if: github.event.action != 'closed'
+        with:
+          node-version: ${{ vars.NODE_VERSION || '22' }}
+      - uses: oven-sh/setup-bun@v2
+        if: github.event.action != 'closed' && (hashFiles('**/bun.lockb') != '' || hashFiles('**/bun.lock') != '')
+      - name: Cache des dépendances
+        if: github.event.action != 'closed'
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.npm
+            ~/.cache/yarn
+            ~/.local/share/pnpm/store
+            ~/.bun/install/cache
+          key: deps-${{ runner.os }}-${{ hashFiles('**/package-lock.json', '**/pnpm-lock.yaml', '**/yarn.lock', '**/bun.lockb', '**/bun.lock') }}
+          restore-keys: deps-${{ runner.os }}-
+      - name: Variables publiques
+        if: github.event.action != 'closed'
+        env:
+          VARS_JSON: ${{ toJSON(vars) }}
+        run: |
+          D="EOF_$(openssl rand -hex 8)"
+          echo "$VARS_JSON" | jq -r --arg d "$D" 'to_entries[] | select(.key | test("^(VITE|PUBLIC|NEXT_PUBLIC|REACT_APP|GATSBY|NUXT_PUBLIC|ASTRO_PUBLIC)_")) | (.key + "<<" + $d), .value, $d' >> "$GITHUB_ENV"
+      - name: Build
+        id: build
+        if: github.event.action != 'closed'
+        env:
+          BUILD_COMMAND: ${{ vars.BUILD_COMMAND }}
+          OUTPUT_DIR: ${{ vars.OUTPUT_DIR }}
+          INSTALL_COMMAND: ${{ vars.INSTALL_COMMAND }}
+          ROOT_DIR: ${{ vars.ROOT_DIR }}
+          SPA_FALLBACK: ${{ vars.SPA_FALLBACK }}
+        run: |
+          ROOT="${ROOT_DIR:-.}"
+          DIR="$OUTPUT_DIR"
+          cd "$ROOT"
+          if [ -f package.json ]; then
+            if [ -f pnpm-lock.yaml ]; then PM=pnpm; elif [ -f yarn.lock ]; then PM=yarn; elif [ -f bun.lockb ] || [ -f bun.lock ]; then PM=bun; else PM=npm; fi
+            if [ "$PM" = pnpm ] || [ "$PM" = yarn ]; then corepack enable; fi
+            if [ -n "$INSTALL_COMMAND" ]; then bash -c "$INSTALL_COMMAND"
+            elif [ "$PM" = pnpm ]; then pnpm install --frozen-lockfile || pnpm install
+            elif [ "$PM" = yarn ]; then yarn install --frozen-lockfile || yarn install
+            elif [ "$PM" = bun ]; then bun install --frozen-lockfile || bun install
+            else npm ci || npm install; fi
+            if [ -n "$BUILD_COMMAND" ]; then bash -c "$BUILD_COMMAND"
+            elif grep -q '"build"' package.json; then $PM run build; fi
+            if [ -z "$DIR" ]; then for d in dist build out public _site; do [ -d "$d" ] && DIR="$d" && break; done; fi
+          fi
+          DIR="${DIR:-.}"
+          if [ "$SPA_FALLBACK" = true ] && [ -f "$DIR/index.html" ]; then cp "$DIR/index.html" "$DIR/404.html"; fi
+          touch "$DIR/.nojekyll"
+          if [ "$ROOT" != . ]; then DIR="$ROOT/$DIR"; fi
+          echo "dir=$DIR" >> "$GITHUB_OUTPUT"
+      - name: Production
+        if: github.event_name != 'pull_request'
+        uses: JamesIves/github-pages-deploy-action@v4
+        with:
+          folder: ${{ steps.build.outputs.dir }}
+          branch: gh-pages
+          clean-exclude: pr-preview/
+          force: false
+      - name: Preview
+        if: github.event_name == 'pull_request'
+        uses: rossjrw/pr-preview-action@v1
+        with:
+          source-dir: ${{ steps.build.outputs.dir }}
+          preview-branch: gh-pages
+          umbrella-dir: pr-preview
+      - name: Alerte en cas d'échec
+        if: failure() && github.event_name != 'pull_request'
+        env:
+          WEBHOOK: ${{ secrets.NOTIFY_WEBHOOK_URL }}
+          MSG: "Échec du déploiement ${{ github.repository }} (${{ github.ref_name }}) : ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+        run: |
+          [ -n "$WEBHOOK" ] || exit 0
+          curl -fsS -X POST -H 'Content-Type: application/json' -d "$(jq -nc --arg m "$MSG" '{content:$m,text:$m}')" "$WEBHOOK" || true
