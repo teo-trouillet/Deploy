@@ -458,7 +458,7 @@ window.Deploy = {
   render: (label, root) => {
     if (label === "Projets") { if (S.keep) S.keep = false; else S.proj = null; } root.querySelector("p")?.classList.add("fe-desc"); return render({ label, root }); },
   action: (a) => {
-    if (a === "new") { go("Projets"); setTimeout(() => { const f = document.getElementById("fe-new"); f?.scrollIntoView({ behavior: "smooth", block: "center" }); }, 300); }
+    if (a === "new") { if (window.DP.newProject) window.DP.newProject(); else go("Projets"); }
     if (a === "refresh") { S.repos = null; S.cur && render(S.cur); }
     if (a === "deploy") act(() => { if (!cur()) throw new Error("Sélectionnez d'abord un projet."); return deploy(cur()); });
   },
