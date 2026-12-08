@@ -3,10 +3,13 @@
 (() => {
 const { h, ic, btn, gh, act, ago, S, icons, repos, setupAuto, match, toB64, TEMPLATES, upsertVar, VIEWS } = window.DP;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const NEUTRAL = ["cancelled", "skipped", "neutral"];
-// Une seule source de vérité pour le libellé, la pastille et le compteur d'alertes : tout ce qui n'est ni réussi, ni en cours, ni annulé est un échec (failure, startup_failure, timed_out…).
-const kind = (r) => !r ? "" : r.status !== "completed" ? "run" : r.conclusion === "success" ? "ok" : NEUTRAL.includes(r.conclusion) ? "" : "fail";
-const state = (r) => !r ? "" : r.status !== "completed" ? "En cours" : r.conclusion === "success" ? "Prêt" : r.conclusion === "cancelled" ? "Annulé" : r.conclusion === "skipped" ? "Ignoré" : r.conclusion === "neutral" ? "Neutre" : "Échec";
+// Statut d'un run : k = classe du point (ok / fail / run / "" = neutre), t = libellé. Tout ce qui n'est ni un succès ni un échec (annulé, ignoré…) reste neutre ;
+// un échec, un délai dépassé ou une action requise sont rouges, comme dans la page Déploiements.
+const FAIL = ["failure", "timed_out", "startup_failure", "action_required"];
+const stat = (r) => r.status !== "completed" ? { k: "run", t: "En cours" }
+  : r.conclusion === "success" ? { k: "ok", t: "Prêt" }
+  : FAIL.includes(r.conclusion) ? { k: "fail", t: { timed_out: "Délai dépassé", action_required: "Action requise" }[r.conclusion] || "Échec" }
+  : { k: "", t: { cancelled: "Annulé", skipped: "Ignoré" }[r.conclusion] || "Terminé" };
 
 /* ---------- Chargement de la création : flou sur le contenu + popup translucide, une étape après l'autre ---------- */
 // Même interface que loading() : step(texte) ajoute une étape (la précédente passe à « terminée »), done(cb) affiche « Accéder au projet », close() ferme.
@@ -95,7 +98,7 @@ const pane = (title, sub, content, back, next) => h("div", { class: "cf-wz-pane 
   h("div", { class: "cf-wz-body" }, h("b", { class: "cf-wz-h" }, title), sub && h("p", { class: "cf-wz-sub" }, sub), content),
   (back || next) && h("div", { class: "cf-wz-foot" }, back || h("span"), next || h("span"))));
 
-function wizard(opts = {}) {
+function wizard() {
   const D = { method: null, repo: null, tpl: "Page simple", items: [] };
   let panes = [], at = 0, steps = ["Choisir une méthode"];
   const view = h("div", { class: "cf-wz-view" }), side = h("ol", { class: "cf-wz-steps" });
@@ -106,8 +109,7 @@ function wizard(opts = {}) {
   const show = (i) => {
     at = i;
     panes.forEach((p, k) => { p.className = "cf-wz-pane " + (k < i ? "past" : k === i ? "now" : "next"); p.inert = k !== i; });
-    side.style.display = steps.length < 2 ? "none" : "";
-    side.replaceChildren(...steps.map((t, k) => h("li", { class: k === at ? "on" : k < at ? "done" : "" }, h("i"), t)));
+    side.style.display = steps.length < 2 ? "none" : ""; side.replaceChildren(...steps.map((t, k) => h("li", { class: k === at ? "on" : k < at ? "done" : "" }, h("i"), t)));
     fit(); panes[i]._on?.(); icons();
   };
   const add = (...els) => { els.forEach((e) => { panes.push(e); view.append(e); ro.observe(e); }); void view.offsetHeight; };
@@ -169,7 +171,6 @@ function wizard(opts = {}) {
     const run = btn("Déployer", "rocket", () => act(async () => {
       let n = "";
       if (!gh_) { n = name.value.trim(); if (!/^[\w.-]+$/.test(n)) throw new Error("Nom invalide (lettres, chiffres, - _ .)."); }
-      const undo = opts.busy?.(); // la modale se cache pendant le chargement, et revient en cas d'erreur
       const L = progress(gh_ ? "Déploiement de " + D.repo.split("/")[1] : "Création de " + n);
       try {
         let full = D.repo;
@@ -179,10 +180,9 @@ function wizard(opts = {}) {
           await setupAuto(D.repo, L);
         } else full = (await createSite(n, L, D)).full_name;
         S.repos = null;
-        opts.finish?.();
         // La popup reste affichée : « Accéder au projet » la ferme puis ouvre le projet.
         L.done(() => window.DP.setProject(full, "Déploiements"));
-      } catch (e) { L.close(); undo?.(); throw e; }
+      } catch (e) { L.close(); throw e; }
     }), "primary");
     const p = pane("Configurer et déployer", gh_ ? "Configurez votre projet puis déployez-le sur GitHub Pages." : "Nommez votre projet : le dépôt GitHub et le site sont créés automatiquement.",
       gh_ ? [chip, ...F.map((x) => x.row), note] : [h("label", { class: "cf-wz-f" }, h("span", { class: "cf-wz-lab" }, "Nom du projet"), name), note], backBtn(), run);
@@ -207,64 +207,44 @@ function wizard(opts = {}) {
   view.style.transition = "none";
   add(stepMethod()); show(0);
   requestAnimationFrame(() => requestAnimationFrame(() => (view.style.transition = "")));
-  return h("div", { class: "cf-wz" + (opts.modal ? " in-modal" : ""), id: opts.modal ? null : "fe-new" }, h("div", { class: "cf-wz-label" }), frame, h("div", { class: "cf-wz-side" }, side));
+  return h("div", { class: "cf-wz", id: "fe-new" }, frame, h("div", { class: "cf-wz-side" }, side));
 }
-
-/* ---------- Assistant dans une modale (ouvert par « Nouveau projet ») ---------- */
-let modal = null;
-function openWizard() {
-  if (modal) return;
-  const from = document.activeElement;
-  const focusables = () => [...modal.el.querySelectorAll("button,[href],input,select,textarea,[tabindex]:not([tabindex='-1'])")].filter((x) => !x.disabled && !x.closest("[inert]") && x.offsetParent !== null);
-  const close = (back = true) => {
-    if (!modal) return;
-    document.removeEventListener("keydown", onKey, true); modal.el.remove(); modal = null;
-    if (back && from?.isConnected) from.focus?.({ preventScroll: true });
-  };
-  const onKey = (e) => {
-    if (modal.el.hidden) return;
-    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); }
-    else if (e.key === "Tab") {
-      const f = focusables(); if (!f.length) return;
-      const a = f[0], z = f[f.length - 1];
-      if (e.shiftKey && (document.activeElement === a || !modal.el.contains(document.activeElement))) { e.preventDefault(); z.focus(); }
-      else if (!e.shiftKey && (document.activeElement === z || !modal.el.contains(document.activeElement))) { e.preventDefault(); a.focus(); }
-    }
-  };
-  const w = wizard({
-    modal: true,
-    busy: () => { modal.el.hidden = true; return () => { modal.el.hidden = false; focusables()[0]?.focus({ preventScroll: true }); }; },
-    finish: () => close(false),
-  });
-  const x = h("button", { type: "button", class: "dp-modal-x", "aria-label": "Fermer", title: "Fermer (Échap)", onclick: () => close() }, ic("x"));
-  const el = h("div", { class: "dp-modal", onmousedown: (e) => { if (e.target === el) close(); } },
-    h("div", { class: "dp-modal-card app-view", role: "dialog", "aria-modal": "true", "aria-label": "Nouveau projet" }, x, w));
-  modal = { el };
-  document.body.append(el); document.addEventListener("keydown", onKey, true); icons();
-  setTimeout(() => el.querySelector(".cf-wz-opt")?.focus({ preventScroll: true }), 60);
-}
-// Appelé par le « + » du rail, la palette de commandes et le bouton de la liste.
-window.DP.newProject = () => {
-  const inline = document.getElementById("fe-new");
-  if (inline) inline.scrollIntoView({ behavior: "smooth", block: "center" }); else openWizard();
-};
 
 /* ---------- Vue Projets ---------- */
+// L'assistant n'est plus affiché d'office : le bouton « Nouveau projet » le déplie au-dessus de la liste (déplié d'emblée s'il n'y a aucun projet).
+let wz = null, pendingNew = false;
+// Utilisé par l'action « Nouveau projet » de la barre latérale droite et de la palette de commandes.
+window.DP.openNew = () => { if (wz?.root.isConnected) wz.set(true); else pendingNew = true; };
+
 async function vProjects(root) {
   const all = await repos(), rs = all.filter((r) => match(r.full_name, r.description));
   const pages = all.filter((r) => r.has_pages).length, priv = all.filter((r) => r.private).length;
+
+  // Bouton + emplacement de l'assistant
+  const host = h("div", { class: "cf-wz-host" });
+  const newBtn = btn("Nouveau projet", "plus", () => wz.set(!wz.on), "primary");
+  newBtn.setAttribute("aria-controls", "fe-new"); newBtn.setAttribute("aria-expanded", "false");
+  wz = { root, on: false, set(on) {
+    if (on === wz.on) { if (on) host.firstChild?.scrollIntoView({ behavior: "smooth", block: "nearest" }); return; }
+    wz.on = on; newBtn.setAttribute("aria-expanded", String(on));
+    newBtn.replaceChildren(ic(on ? "x" : "plus"), on ? "Fermer" : "Nouveau projet");
+    host.replaceChildren(...(on ? [wizard()] : []));
+    icons();
+    if (on) setTimeout(() => host.firstChild?.scrollIntoView({ behavior: "smooth", block: "nearest" }), 60);
+  } };
+
   root.append(h("div", { class: "cf-strip" }, ic("folder-git-2"), h("span", { class: "cf-chip ok" }, `${all.length} projet${all.length > 1 ? "s" : ""}`),
     h("span", { class: "cf-strip-txt" }, `${pages} avec GitHub Pages actif · ${priv} privé${priv > 1 ? "s" : ""}.`),
-    h("span", { class: "cf-strip-end" }, S.user && h("a", { class: "cf-chip", href: "https://github.com/" + S.user.login, target: "_blank", rel: "noopener" }, ic("github"), S.user.login))));
-  if (!all.length) root.append(wizard()); // aucun projet : l'assistant reste déplié
+    h("span", { class: "cf-strip-end" }, S.user && h("a", { class: "cf-chip", href: "https://github.com/" + S.user.login, target: "_blank", rel: "noopener" }, ic("github"), S.user.login), all.length > 0 && newBtn)), host);
 
   const open = (r) => window.DP.setProject(r.full_name), cells = {};
   const rows = rs.map((r) => {
-    const dot = h("span", { class: "fe-dot " + (r.has_pages ? "ok" : "") }), lab = document.createTextNode(r.has_pages ? "En ligne" : "—");
-    const msgText = h("span", {}, r.description || "Aucun déploiement"), msg = h("span", { class: "cf-msg plain" }, ic("git-commit-horizontal"), msgText), st = h("span", { class: "cf-st" }, dot, lab);
-    cells[r.full_name] = { dot, lab, msg, msgText, st };
+    const dot = h("span", { class: "fe-dot " + (r.has_pages ? "ok" : "") }), lab = document.createTextNode(r.has_pages ? "En ligne" : "—"), st = h("span", { class: "cf-st" }, dot, lab);
+    const msg = h("span", { class: "cf-msg" }, h("span", {}, r.description || "—"));
+    cells[r.full_name] = { dot, lab, st, msg };
     return h("div", { class: "cf-prj", tabindex: "0", role: "link", onclick: () => open(r), onkeydown: (e) => e.key === "Enter" && open(r) },
       h("span", { class: "fe-avatar" }, r.name[0].toUpperCase()),
+      // Seule l'exception est signalée : un dépôt privé. « Public » est l'état par défaut et n'apparaît plus.
       h("div", { class: "cf-prj-main" }, h("b", {}, h("span", { class: "cf-prj-name" }, r.name), r.private && h("em", { class: "cf-chip" }, ic("lock"), "Privé")), h("span", { class: "cf-by" }, r.has_pages ? `${r.owner.login}.github.io/${r.name}` : "Non déployé")),
       msg, st, h("time", {}, ago(r.pushed_at)));
   });
@@ -272,18 +252,22 @@ async function vProjects(root) {
   const kv = (k, v) => h("div", { class: "cf-kv" }, h("span", {}, k), h("em", { class: "cf-chip" }, String(v)));
   const li = (r) => h("button", { type: "button", class: "cf-li cf-lib", onclick: () => open(r) }, ic("folder-git-2"), h("span", {}, r.name), h("em", { class: "cf-by" }, ago(r.pushed_at)));
   root.append(h("div", { class: "cf-two" },
-    h("div", { class: "cf-card" }, h("div", { class: "cf-card-head" }, h("b", {}, "Projets"), h("span", { class: "cf-chip" }, String(rs.length)), all.length > 0 && h("button", { type: "button", class: "fe-btn primary cf-new", onclick: () => openWizard() }, ic("plus"), "Nouveau projet")), rows.length ? rows : h("p", { class: "cf-none pad" }, "Aucun projet.")),
+    h("div", { class: "cf-card" }, h("div", { class: "cf-card-head" }, h("b", {}, "Projets"), h("span", { class: "cf-chip" }, String(rs.length))), rows.length ? rows : h("p", { class: "cf-none pad" }, "Aucun projet.")),
     h("div", { class: "cf-side" },
       h("div", { class: "cf-card" }, h("div", { class: "cf-card-head" }, h("b", {}, "Synthèse")), h("div", { class: "cf-pad" }, kv("Projets", all.length), kv("GitHub Pages actif", pages), kv("Privés", priv))),
       h("div", { class: "cf-card" }, h("div", { class: "cf-card-head" }, h("b", {}, "Alertes")), h("div", { class: "cf-pad row" }, ic("bell"), alerts)),
       all.length > 0 && h("div", { class: "cf-card" }, h("div", { class: "cf-card-head" }, h("b", {}, "Projets récents")), all.slice(0, 3).map(li)))));
   icons();
+  if (!all.length || pendingNew) { pendingNew = false; wz.set(true); }
+
   // Dernier déploiement de chacun des 20 premiers projets (une requête chacun).
   let fails = 0;
   await Promise.all(rs.slice(0, 20).map((r) => gh(`/repos/${r.full_name}/actions/runs?per_page=1`).then((d) => {
     const x = d.workflow_runs[0]; if (!x) return;
-    const c = cells[r.full_name], k = kind(x); c.dot.className = "fe-dot " + k; c.st.className = "cf-st " + k; c.lab.textContent = state(x);
-    c.msgText.textContent = x.display_title || "Sans message"; c.msg.classList.remove("plain"); if (k === "fail") fails++;
+    const c = cells[r.full_name], s = stat(x);
+    c.dot.className = "fe-dot " + s.k; c.st.className = "cf-st " + s.k; c.lab.textContent = s.t;
+    c.msg.title = x.display_title; c.msg.replaceChildren(ic("git-commit"), h("span", {}, x.display_title)); icons();
+    if (s.k === "fail") fails++;
   }).catch(() => {})));
   alerts.textContent = fails ? `${fails} projet${fails > 1 ? "s" : ""} avec un dernier déploiement en échec.` : "Aucune alerte.";
 }
