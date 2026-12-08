@@ -1,0 +1,54 @@
+/* Correctifs d'espacement et d'alignement (Journaux, Fichiers, Environnements, Publications, Tags, Support…).
+   À charger EN DERNIER, après grain.css. */
+
+/* ===== Journaux : l'en-tête d'un job n'avait aucune règle → icône, nom, statut et chevron s'empilaient ===== */
+.fe-deploy-job-head{display:flex;align-items:center;gap:12px;flex:1;width:100%;min-width:0}
+.fe-deploy-job-head .fe-deploy-status{flex:none}
+.fe-deploy-job-toggle:focus-visible{outline:0;box-shadow:inset 0 0 0 2px var(--cf-blue)}
+.fe-deploy-steps{padding-left:57px}
+@media (max-width:700px){
+  .fe-deploy-job-head{flex-wrap:wrap;row-gap:8px}
+  .fe-deploy-job-head .fe-deploy-job-name{flex-basis:calc(100% - 100px)}
+  .fe-deploy-steps{padding-left:16px}
+}
+
+/* ===== Cartes à en-tête (Commit et push, Nouvelle preview, Publier une version, Nouveau tag, Nouveau ticket…) =====
+   Le JS pose style="margin:0" sur les barres d'actions : il écrase les marges de cf.css, d'où des éléments collés aux bords.
+   On rétablit donc des marges avec !important, uniquement sur ces barres. */
+.fe-card:has(>b:first-child)>.fe-bar{margin:10px 16px 0!important}
+.fe-card:has(>b:first-child)>.fe-bar:last-child{margin-bottom:16px!important}
+
+/* Dans une carte, la barre d'actions n'est plus une boîte grise imbriquée : simple rangée de champs */
+.fe-card .fe-bar{padding:0;background:none;border:0;border-radius:0;gap:10px;align-items:center}
+.fe-card .fe-bar .fe-input{width:auto;flex:1 1 220px;min-width:0}
+.fe-card .fe-bar .fe-select{width:auto;flex:0 1 240px;max-width:100%}
+.fe-card .fe-bar .fe-btn{flex:none}
+
+/* Champs posés directement dans la carte : ils s'étirent entre les marges au lieu de déborder (width:100% + marges) */
+.fe-card:has(>b:first-child)>:is(.fe-input,.fe-ta,.fe-select){width:auto}
+.fe-card:has(>b:first-child)>.fe-ta{min-height:110px}
+
+/* Boutons et liens-boutons posés directement dans une carte : taille naturelle, pas pleine largeur */
+.fe-card>.fe-btn{align-self:flex-start}
+
+/* Sélecteur de fichiers natif, aligné sur le reste de l'interface */
+.fe-card>input[type=file]{box-sizing:border-box;padding:12px 14px;border:1px dashed color-mix(in srgb,var(--ink) 22%,var(--line));border-radius:var(--r-m,10px);background:var(--surface-2);color:var(--cf-mut);font:inherit;font-size:.8rem;max-width:calc(100% - 32px)}
+.fe-card>input[type=file]::file-selector-button{height:30px;margin-right:12px;padding:0 12px;border:1px solid var(--line);border-radius:var(--r-s,6px);background:var(--surface);color:var(--ink);font:inherit;font-size:.78rem;font-weight:500;cursor:pointer;transition:background .15s,border-color .15s}
+.fe-card>input[type=file]::file-selector-button:hover{background:var(--soft);border-color:color-mix(in srgb,var(--ink) 22%,var(--line))}
+
+/* ===== Espacement vertical entre blocs successifs ===== */
+/* Fichiers : la carte « Commit et push » était collée sous la liste */
+.fe-list+:not(.fe-sec){margin-top:16px}
+.fe-bar+.fe-list,.fe-crumbs+.fe-list{margin-top:12px}
+.fe-stats+.fe-list{margin-top:0}
+/* Éditeur de fichier : barre de commit sous le champ */
+.fe-editor+.fe-bar{margin-top:12px}
+/* Fil d'Ariane au-dessus d'un panneau */
+.fe-crumbs+.fe-card{margin-top:4px}
+
+/* ===== Lignes de liste avec plusieurs actions (previews, tags, publications, tickets) ===== */
+.fe-row .fe-main{flex:1;min-width:0}
+.fe-row>.fe-btn{flex:none}
+
+/* ===== Messages d'état dans une carte ===== */
+.fe-card .fe-meta{line-height:1.55}
