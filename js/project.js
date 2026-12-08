@@ -143,25 +143,7 @@ const syncSwitcher = () => {
   swName.textContent = cur() ? short(cur()) : "Sélectionner un projet";
   sw.classList.toggle("attn", !cur());
   document.querySelectorAll(".nav-item").forEach((i) => i.classList.toggle("needs-project", !cur() && NEED.includes(i.querySelector("span")?.textContent.trim())));
-  navGroups.forEach(({ group, title }) => {
-    const off = !cur();
-    title.classList.toggle("needs-project", off); title.setAttribute("aria-disabled", String(off));
-    if (off) title.title = "Sélectionnez d'abord un projet"; else title.removeAttribute("title");
-    if (off && group.classList.contains("is-open")) { collapsing = true; title.click(); collapsing = false; } // referme le groupe resté ouvert
-  });
 };
-// Groupes de la navbar dont toutes les pages dépendent d'un projet (Observabilité, Projet, Versions) : grisés et fermés tant qu'aucun projet n'est choisi.
-// Ce listener est posé avant celui de shell.js : il l'empêche de déplier le groupe, et un vrai clic ouvre le sélecteur de projet à la place.
-let collapsing = false;
-const navGroups = [...document.querySelectorAll(".nav-group")].map((group) => ({ group, title: group.querySelector(":scope > .nav-group-title") })).filter(({ group, title }) => {
-  const labels = [...group.querySelectorAll(".nav-group-items .nav-item span")].map((s) => s.textContent.trim());
-  return title && labels.length && labels.every((l) => NEED.includes(l));
-});
-navGroups.forEach(({ title }) => title.addEventListener("click", (e) => {
-  if (cur() || collapsing) return;
-  e.stopImmediatePropagation();
-  if (e.isTrusted) sw.click();
-}));
 function setProject(repo, label = "Aperçu") { SET("fe_repo", repo); syncSwitcher(); go(label); }
 async function projBar(box, label) {
   const repo = cur(), m = await getMeta(repo);
