@@ -1,0 +1,59 @@
+/* Variables d'environnement : onglets Config / Secret, liste, grande dalle noire d'ajout. À charger APRÈS redesign.css. */
+.ev{--ev-mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--ev-slab:#000;--ev-slab-hover:#1c1c1c;--ev-slab-ink:#fff;--ev-slab-edge:#000;display:flex;flex-direction:column;gap:16px}
+:root[data-theme="dark"] .ev{--ev-slab-edge:color-mix(in srgb,#fff 24%,#000)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .ev{--ev-slab-edge:color-mix(in srgb,#fff 24%,#000)}}
+.ev-mono{font-family:var(--ev-mono)}
+
+/* ===== Boutons Config / Secret ===== */
+.ev-tabs{display:inline-flex;align-self:flex-start;gap:2px;padding:3px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2)}
+.ev-tab{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 14px;border:1px solid transparent;border-radius:7px;background:none;color:var(--cf-mut);font:inherit;font-size:.82rem;font-weight:500;cursor:pointer;transition:background .15s,color .15s,border-color .15s}
+.ev-tab svg{width:15px;height:15px}
+.ev-tab:hover{color:var(--ink)}
+.ev-tab.on{background:var(--surface);color:var(--ink);border-color:var(--line)}
+.ev-tab:focus-visible{outline:0;box-shadow:0 0 0 3px var(--cf-focus)}
+.ev-count{min-width:20px;padding:2px 6px;border-radius:5px;background:var(--soft);color:var(--cf-mut);font-size:.7rem;font-style:normal;text-align:center;font-variant-numeric:tabular-nums}
+
+.ev-panel{display:flex;flex-direction:column;gap:14px}
+.ev-note{margin:0;max-width:68ch;color:var(--cf-mut);font-size:.8rem;line-height:1.6}
+
+/* ===== Liste ===== */
+.ev-card{overflow:hidden;border:1px solid var(--line);border-radius:12px;background:var(--surface);animation:ev-in .18s ease both}
+.ev-card>:first-child{border-top:0}
+.ev-row{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.5fr) auto;align-items:center;gap:16px;padding:13px 18px;font-size:.84rem;transition:background .15s}
+.ev-row+.ev-row{border-top:1px solid var(--line-2)}
+.ev-row:not(.edit):hover{background:var(--soft)}
+.ev-row.edit{background:var(--soft)}
+.ev-row .fe-input{width:100%;min-width:0}
+.ev-name{display:flex;flex-direction:column;gap:3px;min-width:0}
+.ev-name b{display:flex;align-items:center;gap:8px;min-width:0;font:550 .84rem var(--ev-mono)}
+.ev-key{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ev-hint{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--cf-mut);font-size:.75rem}
+.ev-val{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--cf-mut);font:.8rem var(--ev-mono)}
+.ev-val.mask{letter-spacing:.18em;user-select:none}
+.ev-acts{display:flex;justify-content:flex-end;gap:4px}
+.ev-row .fe-btn,.ev-form .fe-btn{height:30px}
+.ev-row.unset .ev-key{color:var(--cf-mut);font-weight:500}
+.ev-row.unset .ev-val{opacity:.6}
+.ev-sep{padding:10px 18px;border-top:1px solid var(--line);background:var(--cf-strip);color:var(--cf-mut);font-size:.76rem}
+.ev-del.arm,.ev-del.arm:hover{background:var(--fail);border-color:var(--fail);color:#fff}
+.ev-empty{padding:34px 18px;color:var(--cf-mut);font-size:.84rem;text-align:center}
+
+/* ===== Grande dalle noire : dernier élément de la liste ===== */
+.ev-add{display:flex;align-items:center;justify-content:center;width:100%;min-height:96px;padding:24px;border:0;border-top:1px solid var(--ev-slab-edge);border-radius:0;background:var(--ev-slab);color:var(--ev-slab-ink);font:inherit;font-size:.98rem;font-weight:550;letter-spacing:-.005em;text-align:center;cursor:pointer;transition:background .2s}
+.ev-add:hover{background:var(--ev-slab-hover)}
+.ev-add:focus-visible{outline:0;box-shadow:inset 0 0 0 3px var(--cf-blue)}
+
+/* Formulaire d'ajout : remplace la dalle au même endroit */
+.ev-form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) auto;align-items:end;gap:12px 16px;padding:18px;border-top:1px solid var(--line);background:var(--cf-strip)}
+.ev-form label{display:flex;flex-direction:column;gap:6px;color:var(--cf-mut);font-size:.78rem}
+.ev-form .fe-input{width:100%;min-width:0}
+
+@keyframes ev-in{from{opacity:0}to{opacity:1}}
+@media (max-width:760px){
+  .ev-row{grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;padding:13px 14px}
+  .ev-row .ev-val,.ev-row.edit .fe-input{grid-column:1/-1;order:3}
+  .ev-form{grid-template-columns:1fr;padding:16px 14px}
+  .ev-form .ev-acts{justify-content:flex-end}
+  .ev-add{min-height:84px}
+}
+@media (prefers-reduced-motion:reduce){.ev-card{animation:none}.ev-tab,.ev-row,.ev-add{transition:none}}
