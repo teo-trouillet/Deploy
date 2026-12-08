@@ -9,7 +9,7 @@ const fromB64 = (s) => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/
 
 const TEMPLATES = {
   "Page simple": (n) => `<!DOCTYPE html><html lang="fr"><meta charset="utf-8"><title>${n}</title><body style="font-family:sans-serif;text-align:center;padding:4rem"><h1>${n}</h1><p>Déployé avec Deploy.</p></body></html>`,
-  "Portfolio": (n) => `<!DOCTYPE html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${n}</title><style>body{font-family:system-ui,sans-serif;max-width:42rem;margin:0 auto;padding:3rem 1.2rem;line-height:1.6}h1{margin:0}.p{border:1px solid #ddd;border-radius:12px;padding:1rem;margin:1rem 0}@media(prefers-color-scheme:dark){body{background:#111;color:#eee}.p{border-color:#333}}</style><h1>${n}</h1><p>Développeur web · À propos de moi en deux phrases.</p><h2>Projets</h2><div class="p"><b>Projet 1</b><p>Description courte.</p></div><div class="p"><b>Projet 2</b><p>Description courte.</p></div><h2>Contact</h2><p>vous@exemple.fr</p>`,
+  "Portfolio": (n) => `<!DOCTYPE html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${n}</title><style>body{font-family:system-ui,sans-serif;max-width:42rem;margin:0 auto;padding:3rem 1.2rem;line-height:1.6}h1{margin:0}.p{border:1px solid #ddd;border-radius:12px;padding:1rem;margin:1rem 0}@media(prefers-color-scheme:dark){body{background:#111;color:#eee}.p{border-color:#333}}</style><h1>${n}</h1><p>Développeur web · Présentation en deux phrases.</p><h2>Projets</h2><div class="p"><b>Projet 1</b><p>Description courte.</p></div><div class="p"><b>Projet 2</b><p>Description courte.</p></div><h2>Contact</h2><p>contact@exemple.fr</p>`,
 };
 TEMPLATES["Lien en bio"] = (n) => `<!DOCTYPE html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${n}</title><style>body{font-family:system-ui,sans-serif;max-width:26rem;margin:0 auto;padding:3rem 1.2rem;text-align:center}a{display:block;border:1px solid #ccc;border-radius:12px;padding:.9rem;margin:.7rem 0;color:inherit;text-decoration:none;font-weight:600}a:hover{background:#8881}@media(prefers-color-scheme:dark){body{background:#111;color:#eee}a{border-color:#333}}</style><h1>${n}</h1><p>Mes liens</p><a href="#">Mon site</a><a href="#">Mon profil</a><a href="#">Me contacter</a>`;
 TEMPLATES["En construction"] = (n) => `<!DOCTYPE html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${n}</title><style>body{min-height:100vh;margin:0;display:grid;place-items:center;font-family:system-ui,sans-serif;text-align:center}@media(prefers-color-scheme:dark){body{background:#111;color:#eee}}</style><main><h1>${n}</h1><p>Bientôt en ligne.</p></main>`;
@@ -59,14 +59,14 @@ const dur = (a, b) => { const s = Math.max(0, Math.round((new Date(b) - new Date
 
 // Messages d'erreur GitHub en français (le message d'origine est conservé entre parenthèses).
 function frErr(status, msg) {
-  const fr = { 403: "Accès refusé : vérifie les droits de ton token (repo, workflow) ou la protection de la branche.", 404: "Introuvable (ou non autorisé) : vérifie le nom du dépôt et les droits du token.",
-    409: "Conflit : la ressource a changé entre-temps, recharge la page.", 422: "GitHub a refusé ces données : vérifie le nom ou le contenu envoyé." }[status];
-  if (status >= 500) return "GitHub est momentanément indisponible, réessaie dans un instant.";
+  const fr = { 403: "Accès refusé : vérifiez les droits de votre jeton (repo, workflow) ou la protection de la branche.", 404: "Ressource introuvable ou accès non autorisé : vérifiez le nom du dépôt et les droits du jeton.",
+    409: "Conflit : la ressource a été modifiée entre-temps. Rechargez la page.", 422: "GitHub a refusé ces données : vérifiez le nom ou le contenu envoyé." }[status];
+  if (status >= 500) return "GitHub est momentanément indisponible. Réessayez dans quelques instants.";
   return fr ? (msg ? `${fr} (${msg})` : fr) : msg || "Erreur " + status;
 }
 async function gh(path, opt = {}) {
   const t = LS("fe_token");
-  if (!t && !S.proxy) throw new Error("Non connecté : Paramètres › Git.");
+  if (!t && !S.proxy) throw new Error("Non connecté. Rendez-vous dans Paramètres › Git.");
   const r = await fetch(path.startsWith("http") ? path : (S.proxy ? "/api/gh" : "https://api.github.com") + path, {
     method: opt.method || "GET",
     headers: { Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", ...(S.proxy ? { "X-Requested-With": "deploy" } : { Authorization: "Bearer " + t }), ...(opt.body ? { "Content-Type": "application/json" } : {}) },
@@ -74,18 +74,18 @@ async function gh(path, opt = {}) {
   });
   if (r.status === 204) return null;
   const d = await r.json().catch(() => null);
-  if (r.status === 401) { SET("fe_token"); throw new Error("Token invalide ou expiré : reconnecte-toi."); }
+  if (r.status === 401) { SET("fe_token"); throw new Error("Jeton invalide ou expiré : reconnectez-vous."); }
   if ((r.status === 403 || r.status === 429) && r.headers.get("x-ratelimit-remaining") === "0") {
     const at = new Date(r.headers.get("x-ratelimit-reset") * 1000).toLocaleTimeString("fr-FR", { timeStyle: "short" });
-    throw new Error(`Limite de requêtes GitHub atteinte : réessaie vers ${at}.`);
+    throw new Error(`Limite de requêtes GitHub atteinte. Réessayez vers ${at}.`);
   }
   if (!r.ok) throw new Error(frErr(r.status, d?.message));
   return d;
 }
 async function ghText(path) {
   const r = await fetch((S.proxy ? "/api/gh" : "https://api.github.com") + path, { headers: { Accept: "application/vnd.github+json", ...(S.proxy ? {} : { Authorization: "Bearer " + LS("fe_token") }) } });
-  if (r.status === 401) { SET("fe_token"); throw new Error("Token invalide ou expiré : reconnecte-toi."); }
-  if (!r.ok) throw new Error("Log indisponible (" + r.status + ")");
+  if (r.status === 401) { SET("fe_token"); throw new Error("Jeton invalide ou expiré : reconnectez-vous."); }
+  if (!r.ok) throw new Error("Journal indisponible (" + r.status + ")");
   return (await r.text()).replace(/\x1b\[[0-9;]*m/g, "").replace(/^\d{4}-\d\d-\d\dT[\d:.]+Z /gm, "");
 }
 // Workflow installé dans les projets : build auto (npm) si package.json, sinon publication telle quelle.
@@ -200,12 +200,12 @@ async function setupAuto(repo, L) {
   L && L.step("Ajout du workflow de déploiement et de previews");
   const path = `/repos/${repo}/contents/.github/workflows/deploy.yml`;
   let sha; try { sha = (await gh(path + "?ref=" + br)).sha; } catch (e) { /* absent */ }
-  await gh(path, { method: "PUT", body: { message: "Deploy: déploiement auto + previews par PR", content: toB64(makeWF(br)), branch: br, sha } });
+  await gh(path, { method: "PUT", body: { message: "Deploy : workflow de déploiement automatique et previews", content: toB64(makeWF(br)), branch: br, sha } });
   L && L.step("Premier build en cours (30 s à 2 min)");
   if (sha) gh(`/repos/${repo}/actions/workflows/deploy.yml/dispatches`, { method: "POST", body: { ref: br } }).catch(() => {});
   for (let i = 0; ; i++) {
     try { await gh(`/repos/${repo}/branches/gh-pages`); break; } catch (e) {
-      if (i > 40) throw new Error("La branche gh-pages n'existe pas : le build a échoué, regarde l'onglet Déploiements.");
+      if (i > 40) throw new Error("La branche gh-pages n'existe pas : le build a échoué. Consultez l'onglet Déploiements.");
       await new Promise((r) => setTimeout(r, 4000));
     }
   }
@@ -249,10 +249,10 @@ async function vConnect(root) {
   const set = (t, desc, foot, ...body) => h("div", { class: "fe-set" }, h("div", { class: "fe-setbody" }, h("b", {}, t), h("p", { class: "fe-meta" }, desc), ...body), foot && h("div", { class: "fe-setfoot fe-footrow" }, ...foot));
   const connect = () => act(async () => { SET("fe_token", input.value.trim(), remember.checked); setProfile(await gh("/user")); S.repos = null; render(S.cur); }, "Connecté");
   root.append(h("div", { class: "fe-settings" },
-    set("Compte GitHub", "Le compte utilisé par Deploy pour lire et modifier tes dépôts.", null,
-      h("div", { class: "fe-conn" }, u ? h("img", { class: "fe-uava", src: u.avatar_url, alt: "" }) : h("span", { class: "fe-uava" }, ic("user")), h("div", { class: "fe-main" }, h("b", {}, u ? u.login : "Non connecté"), h("span", { class: "fe-meta" }, u ? "Connecté à GitHub" : "Ajoute un token pour commencer")), h("span", { class: "fe-pill " + (u ? "prod" : "") }, u ? "Actif" : "Hors ligne")),
+    set("Compte GitHub", "Le compte utilisé par Deploy pour lire et modifier vos dépôts.", null,
+      h("div", { class: "fe-conn" }, u ? h("img", { class: "fe-uava", src: u.avatar_url, alt: "" }) : h("span", { class: "fe-uava" }, ic("user")), h("div", { class: "fe-main" }, h("b", {}, u ? u.login : "Non connecté"), h("span", { class: "fe-meta" }, u ? "Connecté à GitHub" : "Ajoutez un jeton pour commencer")), h("span", { class: "fe-pill " + (u ? "prod" : "") }, u ? "Actif" : "Déconnecté")),
       u && h("div", { class: "fe-bar", style: "margin:0" }, btn("Se déconnecter", "log-out", () => { if (S.proxy) { fetch("/auth/logout", { method: "POST", headers: { "X-Requested-With": "deploy" } }).catch(() => {}); S.proxy = false; } SET("fe_token"); SET("fe_repo"); S.user = null; S.repos = null; toast("Déconnecté"); render(S.cur); }))),
-    set("Personal Access Token", "Colle un token GitHub. Il reste uniquement dans ton navigateur.", [h("span", { class: "fe-meta" }, "Droits requis : repo, workflow (delete_repo seulement pour supprimer un projet)."), h("a", { class: "fe-btn", href: "https://github.com/settings/tokens/new?scopes=repo,workflow&description=Deploy", target: "_blank", rel: "noopener" }, ic("external-link"), "Créer un token")],
+    set("Jeton d'accès personnel", "Saisissez un jeton d'accès GitHub. Il reste uniquement dans votre navigateur.", [h("span", { class: "fe-meta" }, "Droits requis : repo, workflow (delete_repo seulement pour supprimer un projet)."), h("a", { class: "fe-btn", href: "https://github.com/settings/tokens/new?scopes=repo,workflow&description=Deploy", target: "_blank", rel: "noopener" }, ic("external-link"), "Créer un jeton")],
       h("div", { class: "fe-field" }, input, btn("Se connecter", "log-in", connect, "primary"), h("label", { class: "fe-meta" }, remember, " Rester connecté sur cet appareil")))));
   input.addEventListener("keydown", (e) => e.key === "Enter" && connect());
 }
@@ -270,9 +270,9 @@ function watchFailures(repo, runs) {
 async function vRuns(root, filter) {
   const box = h("div", { class: "fe-list" }, ), stats = h("div", { class: "fe-stats" }), FS = { Tous: () => 1, Réussis: (r) => r.conclusion === "success", "En cours": (r) => r.status !== "completed", Échecs: (r) => r.conclusion === "failure", Annulés: (r) => r.conclusion === "cancelled" };
   const fsel = h("select", { class: "fe-select chip", onchange: () => load() }, Object.keys(FS).map((k) => h("option", {}, "Statut : " + k)));
-  root.append(h("div", { class: "fe-bar" }, fsel, "Notification" in window && btn("Alertes d'échec", "bell", () => Notification.requestPermission().then((r) => toast(r === "granted" ? "Alertes activées (onglet ouvert)" : "Notifications refusées", r !== "granted"))),
+  root.append(h("div", { class: "fe-bar" }, fsel, "Notification" in window && btn("Alertes d'échec", "bell", () => Notification.requestPermission().then((r) => toast(r === "granted" ? "Alertes activées (tant que l'onglet reste ouvert)" : "Notifications refusées par le navigateur", r !== "granted"))),
     btn("Déployer maintenant", "rocket", () => act(() => deploy(cur()), null), "primary")), stats, box);
-  if (!cur()) return box.append(h("div", { class: "fe-empty" }, "Choisis un projet."));
+  if (!cur()) return box.append(h("div", { class: "fe-empty" }, "Sélectionnez un projet."));
   const repo = cur();
   const load = async () => {
     const d = await gh(`/repos/${repo}/actions/runs?per_page=40`); watchFailures(repo, d.workflow_runs);
@@ -284,7 +284,7 @@ async function vRuns(root, filter) {
     // « Version actuelle » = dernier déploiement de production réussi (jamais un run de PR).
     const firstOk = d.workflow_runs.find((r) => r.conclusion === "success" && r.event !== "pull_request")?.id;
     box.replaceChildren(...runs.map((r) => runRow(repo, r, firstOk, load)));
-    if (!runs.length) box.append(h("div", { class: "fe-empty" }, "Aucun run."));
+    if (!runs.length) box.append(h("div", { class: "fe-empty" }, "Aucune exécution."));
     icons();
     clearTimeout(S.timer);
     if (d.workflow_runs.some((r) => r.status !== "completed")) S.timer = setTimeout(() => load().catch(() => {}), 8000);
@@ -296,20 +296,20 @@ function runRow(repo, r, firstOk, reload) {
   const steps = h("div", { class: "fe-steps", hidden: true });
   const prev = r.event === "pull_request", name = repo.split("/")[1];
   const row = h("div", { class: "fe-row fe-dep" }, h("div", { class: "fe-pname" }, h("span", { class: "fe-avatar sm" }, name[0].toUpperCase()), name), h("b", { class: "fe-ell" }, r.display_title),
-    h("span", { class: "fe-scell" }, h("span", { class: "fe-dot " + dotOf(r) }), r.status === "completed" ? `${r.conclusion === "success" ? "Prêt" : r.conclusion} ${dur(r.run_started_at, r.updated_at)}` : "En cours"),
+    h("span", { class: "fe-scell" }, h("span", { class: "fe-dot " + dotOf(r) }), r.status === "completed" ? `${{ success: "Prêt", failure: "Échec", cancelled: "Annulé" }[r.conclusion] || r.conclusion} ${dur(r.run_started_at, r.updated_at)}` : "En cours"),
     h("span", { class: "fe-pill " + (prev ? "prev" : "prod") }, ic(prev ? "eye" : "arrow-up-circle"), prev ? "Aperçu PR" : "Production"), h("span", { class: "fe-mono" }, r.head_sha.slice(0, 7)),
     h("span", { class: "fe-meta fe-pfoot" }, ic("git-branch"), r.head_branch), h("span", { class: "fe-meta" }, ago(r.created_at)),
     btn("Journaux", "terminal", () => act(async () => {
       if (!steps.hidden) return (steps.hidden = true);
       const j = await gh(`/repos/${repo}/actions/runs/${r.id}/jobs`);
       steps.replaceChildren(...j.jobs.flatMap((jb) => { const pre = h("pre", { class: "fe-log", hidden: true }); return [h("b", {}, jb.name,
-        " ", btn("Log complet", "file-text", () => act(async () => { if (!pre.hidden) return (pre.hidden = true); pre.textContent = "Chargement…"; pre.hidden = false; pre.textContent = await ghText(`/repos/${repo}/actions/jobs/${jb.id}/logs`); pre.scrollTop = pre.scrollHeight; }))), pre, ...jb.steps.map((s) => h("div", {}, `${s.conclusion === "success" ? "✓" : s.conclusion === "failure" ? "✗" : "…"} ${s.name}`))]; }),
-        h("a", { href: r.html_url, target: "_blank", rel: "noopener" }, "Logs complets sur GitHub ↗"));
+        " ", btn("Journal complet", "file-text", () => act(async () => { if (!pre.hidden) return (pre.hidden = true); pre.textContent = "Chargement…"; pre.hidden = false; pre.textContent = await ghText(`/repos/${repo}/actions/jobs/${jb.id}/logs`); pre.scrollTop = pre.scrollHeight; }))), pre, ...jb.steps.map((s) => h("div", {}, `${s.conclusion === "success" ? "✓" : s.conclusion === "failure" ? "✗" : "…"} ${s.name}`))]; }),
+        h("a", { href: r.html_url, target: "_blank", rel: "noopener" }, "Journaux complets sur GitHub ↗"));
       steps.hidden = false;
     })),
     r.status !== "completed"
       ? btn("Annuler", "x", () => act(async () => { await gh(`/repos/${repo}/actions/runs/${r.id}/cancel`, { method: "POST" }); reload(); }, "Annulation demandée"))
-      : btn("Relancer", "rotate-cw", () => act(async () => { await gh(`/repos/${repo}/actions/runs/${r.id}/rerun`, { method: "POST" }); setTimeout(reload, 1500); }, "Run relancé")),
+      : btn("Relancer", "rotate-cw", () => act(async () => { await gh(`/repos/${repo}/actions/runs/${r.id}/rerun`, { method: "POST" }); setTimeout(reload, 1500); }, "Exécution relancée")),
     !prev && r.conclusion === "success" && r.id !== firstOk && btn("Restaurer", "undo-2", () => confirm("Redéployer cette version ?") && act(async () => { await gh(`/repos/${repo}/actions/runs/${r.id}/rerun`, { method: "POST" }); setTimeout(reload, 1500); }, "Restauration lancée")),
     steps);
   return row;
@@ -318,7 +318,7 @@ function runRow(repo, r, firstOk, reload) {
 async function vActivity(root) {
   if (!S.user) setProfile(await gh("/user"));
   const ev = (await gh(`/users/${S.user.login}/events?per_page=60`)).filter((e) => match(e.repo.name, e.type));
-  const T = { PushEvent: ["git-commit-horizontal", "Push"], PullRequestEvent: ["git-pull-request", "Pull request"], CreateEvent: ["plus-circle", "Création"], DeleteEvent: ["trash-2", "Suppression"], IssuesEvent: ["circle-dot", "Ticket"], IssueCommentEvent: ["message-circle", "Commentaire"], WatchEvent: ["star", "Étoile"], ForkEvent: ["git-fork", "Fork"], ReleaseEvent: ["package", "Release"] };
+  const T = { PushEvent: ["git-commit-horizontal", "Push"], PullRequestEvent: ["git-pull-request", "Pull request"], CreateEvent: ["plus-circle", "Création"], DeleteEvent: ["trash-2", "Suppression"], IssuesEvent: ["circle-dot", "Ticket"], IssueCommentEvent: ["message-circle", "Commentaire"], WatchEvent: ["star", "Étoile"], ForkEvent: ["git-fork", "Fork"], ReleaseEvent: ["package", "Publication"] };
   const day = (d) => { const x = new Date(d), k = Math.round((new Date(new Date().toDateString()) - new Date(x.toDateString())) / 864e5); return k === 0 ? "Aujourd'hui" : k === 1 ? "Hier" : x.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }); };
   const groups = {}; ev.forEach((e) => (groups[day(e.created_at)] ||= []).push(e));
   root.append(...Object.entries(groups).flatMap(([d, es]) => [h("div", { class: "fe-sec" }, d), h("div", { class: "fe-list" }, es.map((e) => {
@@ -329,20 +329,20 @@ async function vActivity(root) {
 }
 
 async function vDomains(root) {
-  const repo = cur(); if (!repo) return root.append(h("div", { class: "fe-empty" }, "Choisis un projet."));
+  const repo = cur(); if (!repo) return root.append(h("div", { class: "fe-empty" }, "Sélectionnez un projet."));
   let p;
   try { p = await gh(`/repos/${repo}/pages`); } catch (e) {
-    return root.append(h("div", { class: "fe-card" }, "GitHub Pages n'est pas activé.", btn("Activer Pages", "globe", () => act(async () => {
+    return root.append(h("div", { class: "fe-card" }, "GitHub Pages n'est pas activé.", btn("Activer GitHub Pages", "globe", () => act(async () => {
       const m = await gh(`/repos/${repo}`); await gh(`/repos/${repo}/pages`, { method: "POST", body: { source: { branch: m.default_branch, path: "/" } } }); render(S.cur);
-    }, "Pages activé"), "primary")));
+    }, "GitHub Pages activé"), "primary")));
   }
   if (p.cname) root.append(dnsCard(p.cname, repo.split("/")[0]));
-  const cname = h("input", { class: "fe-input", placeholder: "www.mondomaine.fr", value: p.cname || "" });
+  const cname = h("input", { class: "fe-input", placeholder: "www.exemple.fr", value: p.cname || "" });
   root.append(h("div", { class: "fe-card" },
     h("div", {}, h("b", {}, "URL : "), h("a", { href: p.html_url, target: "_blank", rel: "noopener" }, p.html_url), ` · statut ${p.status || "—"}`),
-    h("div", { class: "fe-bar", style: "margin:0" }, cname, btn("Enregistrer le domaine", "link-2", () => act(() => gh(`/repos/${repo}/pages`, { method: "PUT", body: { cname: cname.value.trim() || null } }), "Domaine enregistré (pense au CNAME DNS)"), "primary"),
-      btn(p.https_enforced ? "HTTPS forcé ✓" : "Forcer HTTPS", "lock", () => act(() => gh(`/repos/${repo}/pages`, { method: "PUT", body: { https_enforced: true } }), "HTTPS forcé")),
-      btn("Désactiver Pages", "power", () => confirm("Désactiver GitHub Pages pour ce projet ? Le site ne sera plus en ligne.") && act(async () => { await gh(`/repos/${repo}/pages`, { method: "DELETE" }); render(S.cur); }, "Pages désactivé"), "danger"))));
+    h("div", { class: "fe-bar", style: "margin:0" }, cname, btn("Enregistrer le domaine", "link-2", () => act(() => gh(`/repos/${repo}/pages`, { method: "PUT", body: { cname: cname.value.trim() || null } }), "Domaine enregistré. Pensez à configurer l'enregistrement DNS CNAME."), "primary"),
+      btn(p.https_enforced ? "HTTPS imposé" : "Imposer HTTPS", "lock", () => act(() => gh(`/repos/${repo}/pages`, { method: "PUT", body: { https_enforced: true } }), "HTTPS imposé")),
+      btn("Désactiver GitHub Pages", "power", () => confirm("Désactiver GitHub Pages pour ce projet ? Le site ne sera plus en ligne.") && act(async () => { await gh(`/repos/${repo}/pages`, { method: "DELETE" }); render(S.cur); }, "GitHub Pages désactivé"), "danger"))));
 }
 
 let sodiumP;
@@ -358,9 +358,9 @@ async function sealSecret(repo, name, value) {
 }
 function secretsCard(repo) {
   const n = h("input", { class: "fe-input", placeholder: "NOM_DU_SECRET" }), v = h("input", { class: "fe-input", type: "password", placeholder: "valeur", autocomplete: "off" });
-  return h("div", { class: "fe-card" }, h("b", {}, "Secrets"), h("span", { class: "fe-meta" }, "Chiffrés dans ton navigateur (libsodium) avant envoi à GitHub ; illisibles ensuite. Utilisables dans tes propres workflows via ${{ secrets.NOM }} ; le workflow Deploy ne les injecte pas dans le build."),
+  return h("div", { class: "fe-card" }, h("b", {}, "Secrets"), h("span", { class: "fe-meta" }, "Chiffrés dans votre navigateur (libsodium) avant envoi à GitHub ; illisibles ensuite. Utilisables dans vos propres workflows via ${{ secrets.NOM }} ; le workflow Deploy ne les injecte pas dans le build."),
     h("div", { class: "fe-bar", style: "margin:0" }, n, v, btn("Enregistrer le secret", "lock", () => act(async () => {
-      if (!/^[A-Z_][A-Z0-9_]*$/.test(n.value.trim()) || !v.value) throw new Error("Nom en MAJUSCULES_ET_TIRETS_BAS et valeur requis.");
+      if (!/^[A-Z_][A-Z0-9_]*$/.test(n.value.trim()) || !v.value) throw new Error("Un nom en majuscules (A-Z, 0-9, _) et une valeur sont requis.");
       if (/^GITHUB_/.test(n.value.trim())) throw new Error("Les noms de secrets ne peuvent pas commencer par GITHUB_.");
       await sealSecret(repo, n.value.trim(), v.value); v.value = "";
     }, "Secret enregistré"), "primary")));
@@ -375,7 +375,7 @@ async function dnsCheck(domain, owner) {
 function dnsCard(domain, owner) {
   return h("div", { class: "fe-card" }, h("b", {}, "Vérification DNS · " + domain), btn("Vérifier maintenant", "globe", () => act(async () => {
     const d = await dnsCheck(domain, owner);
-    toast(d.ok ? "DNS correct ✓" : `DNS incorrect : attendu CNAME ${d.target} (trouvé : ${d.records.join(", ") || "rien"})`, !d.ok);
+    toast(d.ok ? "Configuration DNS valide" : `Configuration DNS incorrecte : CNAME attendu ${d.target} (trouvé : ${d.records.join(", ") || "aucun enregistrement"})`, !d.ok);
   })));
 }
 const upsertVar = async (repo, name, value) => { const body = { name, value }; try { await gh(`/repos/${repo}/actions/variables`, { method: "POST", body }); } catch { await gh(`/repos/${repo}/actions/variables/${name}`, { method: "PATCH", body }); } };
@@ -386,35 +386,35 @@ function buildCard(repo, vars) {
   const chk = (k, label) => { const i = h("input", { type: "checkbox", checked: val(k) === "true" }); return { k, i, get: () => (i.checked ? "true" : ""), row: h("label", { class: "fe-meta" }, i, " " + label) }; };
   const F = [txt("BUILD_COMMAND", "Commande de build", "npm run build"), txt("OUTPUT_DIR", "Dossier de sortie", "dist"), txt("NODE_VERSION", "Version de Node (22 par défaut)", "22"),
     txt("INSTALL_COMMAND", "Commande d'installation", "détectée : npm, pnpm, yarn ou bun"), txt("ROOT_DIR", "Dossier racine (monorepo)", "."),
-    chk("SPA_FALLBACK", "Application monopage : copier index.html vers 404.html (React Router, Vue Router…)"), chk("SCHEDULED_REBUILD", "Rebuild planifié chaque jour à 4 h UTC (sites qui consomment des données)")];
+    chk("SPA_FALLBACK", "Application monopage : copier index.html vers 404.html (React Router, Vue Router…)"), chk("SCHEDULED_REBUILD", "Reconstruction planifiée chaque jour à 4 h UTC (sites dépendant de données externes)")];
   const hook = h("input", { class: "fe-input", type: "password", placeholder: "https://discord.com/api/webhooks/… ou https://hooks.slack.com/…", autocomplete: "off" });
-  return h("div", { class: "fe-card" }, h("b", {}, "Réglages de build"), h("span", { class: "fe-meta" }, "Lus par le workflow Deploy à chaque build. Pour un projet existant, clique ensuite sur « Déploiement auto » (une seule fois) afin de mettre le workflow à jour."),
+  return h("div", { class: "fe-card" }, h("b", {}, "Réglages de build"), h("span", { class: "fe-meta" }, "Lus par le workflow Deploy à chaque build. Pour un projet existant, cliquez une seule fois sur « Déploiement automatique » afin de mettre le workflow à jour."),
     ...F.map((f) => f.row),
     h("div", { class: "fe-bar", style: "margin:0" }, btn("Enregistrer les réglages", "save", () => act(async () => {
       for (const f of F) { const v = f.get(), had = val(f.k); if (v === had) continue; if (v) await upsertVar(repo, f.k, v); else if (had) await gh(`/repos/${repo}/actions/variables/${f.k}`, { method: "DELETE" }); }
       render(S.cur);
     }, "Réglages enregistrés"), "primary")),
-    h("b", {}, "Alertes d'échec"), h("span", { class: "fe-meta" }, "Webhook Discord ou Slack appelé par le workflow quand un déploiement de production échoue, même onglet fermé. Stocké comme secret chiffré (NOTIFY_WEBHOOK_URL)."),
+    h("b", {}, "Alertes d'échec"), h("span", { class: "fe-meta" }, "Webhook Discord ou Slack appelé par le workflow lorsqu'un déploiement de production échoue, même si l'onglet est fermé. Stocké sous forme de secret chiffré (NOTIFY_WEBHOOK_URL)."),
     h("div", { class: "fe-bar", style: "margin:0" }, hook, btn("Enregistrer le webhook", "bell", () => act(async () => {
-      const u = hook.value.trim(); if (!/^https:\/\//.test(u)) throw new Error("URL de webhook https requise.");
+      const u = hook.value.trim(); if (!/^https:\/\//.test(u)) throw new Error("Une URL de webhook en HTTPS est requise.");
       await sealSecret(repo, "NOTIFY_WEBHOOK_URL", u); hook.value = "";
     }, "Webhook enregistré"), "primary"),
     btn("Supprimer le webhook", "trash-2", () => act(() => gh(`/repos/${repo}/actions/secrets/NOTIFY_WEBHOOK_URL`, { method: "DELETE" }), "Webhook supprimé"))));
 }
 async function vVars(root) {
-  const repo = cur(); if (!repo) return root.append(h("div", { class: "fe-empty" }, "Choisis un projet."));
+  const repo = cur(); if (!repo) return root.append(h("div", { class: "fe-empty" }, "Sélectionnez un projet."));
   const d = await gh(`/repos/${repo}/actions/variables?per_page=100`);
   root.append(buildCard(repo, d.variables), secretsCard(repo));
   const n = h("input", { class: "fe-input", placeholder: "NOM" }), v = h("input", { class: "fe-input", placeholder: "valeur" });
-  root.append(h("div", { class: "fe-card" }, h("div", { class: "fe-bar", style: "margin:0" }, n, v, btn("Ajouter / mettre à jour", "plus", () => act(async () => {
+  root.append(h("div", { class: "fe-card" }, h("div", { class: "fe-bar", style: "margin:0" }, n, v, btn("Ajouter ou mettre à jour", "plus", () => act(async () => {
     const body = { name: n.value.trim(), value: v.value };
-    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(body.name) || /^GITHUB_/i.test(body.name)) throw new Error("Nom invalide (lettres, chiffres, _ ; sans préfixe GITHUB_).");
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(body.name) || /^GITHUB_/i.test(body.name)) throw new Error("Nom invalide (lettres, chiffres et _ uniquement ; sans préfixe GITHUB_).");
     try { await gh(`/repos/${repo}/actions/variables`, { method: "POST", body }); } catch { await gh(`/repos/${repo}/actions/variables/${body.name}`, { method: "PATCH", body }); }
     render(S.cur);
-  }, "Variable enregistrée"), "primary")), h("div", { class: "fe-meta" }, "Variables Actions (non secrètes). Spéciales : BUILD_COMMAND (ex. npm run build) et OUTPUT_DIR (ex. dist) règlent le build du déploiement ; sans elles, Deploy détecte package.json et le dossier dist/build/out."),
-    h("div", { class: "fe-meta" }, "Injectées dans le build : les variables préfixées VITE_, PUBLIC_, NEXT_PUBLIC_, REACT_APP_, GATSBY_, NUXT_PUBLIC_ ou ASTRO_PUBLIC_ (ex. VITE_API_URL). Elles finissent dans le site publié : n'y mets jamais de secret. Les autres variables restent hors du build. Après la première utilisation, clique « Déploiement auto » pour mettre à jour le workflow d'un projet existant.")),
+  }, "Variable enregistrée"), "primary")), h("div", { class: "fe-meta" }, "Variables Actions (non secrètes). BUILD_COMMAND (ex. npm run build) et OUTPUT_DIR (ex. dist) définissent le build ; à défaut, Deploy détecte package.json et le dossier dist, build ou out."),
+    h("div", { class: "fe-meta" }, "Injectées dans le build : les variables préfixées VITE_, PUBLIC_, NEXT_PUBLIC_, REACT_APP_, GATSBY_, NUXT_PUBLIC_ ou ASTRO_PUBLIC_ (ex. VITE_API_URL). Elles se retrouvent dans le site publié : n'y stockez jamais d'information confidentielle. Les autres variables restent hors du build. Après la première utilisation, cliquez sur « Déploiement automatique » pour mettre à jour le workflow d'un projet existant.")),
   h("div", { class: "fe-list" }, d.variables.filter((x) => match(x.name)).map((x) => h("div", { class: "fe-row" }, h("div", { class: "fe-main" }, h("b", {}, x.name), h("span", { class: "fe-meta" }, x.value)),
-    btn("Supprimer", "trash-2", () => act(async () => { await gh(`/repos/${repo}/actions/variables/${x.name}`, { method: "DELETE" }); render(S.cur); }, "Supprimée"))))));
+    btn("Supprimer", "trash-2", () => act(async () => { await gh(`/repos/${repo}/actions/variables/${x.name}`, { method: "DELETE" }); render(S.cur); }, "Variable supprimée"))))));
 }
 
 const PROJ = ["Aperçu", "Déploiements", "Journaux", "Fichiers", "Domaines", "Variables d'environnement", "Statistiques", "Général", "Environnements", "Publications", "Tags", "Changelog", "Comparer", "Support"];
@@ -422,17 +422,17 @@ const info = (t) => async (root) => root.append(h("div", { class: "fe-card" }, t
 const VIEWS = {
   "Déploiements": (r) => vRuns(r), "Activité": vActivity,
   "Domaines": vDomains, "Variables d'environnement": vVars, "Git": vConnect,
-  "Sécurité": info("Par défaut ton token reste dans la session du navigateur (effacé à la fermeture) ; « Rester connecté » le garde dans le localStorage. Il n'est envoyé qu'à api.github.com. Utilise un token à durée limitée et révoque-le sur GitHub si besoin."),
-  "Support": info("1) Paramètres › Git : colle ton token. 2) Projets › Nouveau projet pour créer et déployer un site. 3) Déploiements : journaux, relance, restauration."),
+  "Sécurité": info("Par défaut, votre jeton reste dans la session du navigateur (effacé à la fermeture) ; « Rester connecté » le conserve dans le localStorage. Il n'est transmis qu'à api.github.com. Privilégiez un jeton à durée limitée et révoquez-le sur GitHub si nécessaire."),
+  "Support": info("1. Paramètres › Git : renseignez votre jeton d'accès. 2. Projets › Nouveau projet : créez et déployez un site. 3. Déploiements : consultez les journaux, relancez ou restaurez une version."),
 };
 
 function onboarding() {
   const step = (n, t, d, ...x) => h("li", { class: "fe-onb-step" }, h("span", { class: "fe-onb-n" }, String(n)), h("div", {}, h("b", {}, t), h("p", { class: "fe-meta" }, d), ...x));
-  return h("div", { class: "fe-card fe-onb" }, h("b", { class: "fe-herotitle" }, "Bienvenue sur Deploy"), h("span", { class: "fe-meta" }, "Trois étapes pour mettre ton premier site en ligne."),
+  return h("div", { class: "fe-card fe-onb" }, h("b", { class: "fe-herotitle" }, "Bienvenue sur Deploy"), h("span", { class: "fe-meta" }, "Trois étapes pour mettre votre premier site en ligne."),
     h("ol", { class: "fe-onb-list" },
-      step(1, "Crée un token GitHub", "Droits repo et workflow, avec une expiration courte.", h("a", { class: "fe-btn", href: "https://github.com/settings/tokens/new?scopes=repo,workflow&description=Deploy", target: "_blank", rel: "noopener" }, ic("external-link"), "Créer un token")),
-      step(2, "Colle-le dans Deploy", "Il reste uniquement dans ton navigateur.", S.oauth && h("a", { class: "fe-btn primary", href: "/auth/login" }, ic("github"), "Ou : se connecter avec GitHub (OAuth)"), btn("Ouvrir Paramètres › Git", "key-round", () => go("Git"), "primary")),
-      step(3, "Choisis ou crée un projet", "Un nom suffit : dépôt, workflow et GitHub Pages sont configurés pour toi.")));
+      step(1, "Créez un jeton GitHub", "Droits repo et workflow, avec une date d'expiration courte.", h("a", { class: "fe-btn", href: "https://github.com/settings/tokens/new?scopes=repo,workflow&description=Deploy", target: "_blank", rel: "noopener" }, ic("external-link"), "Créer un jeton")),
+      step(2, "Renseignez-le dans Deploy", "Il reste uniquement dans votre navigateur.", S.oauth && h("a", { class: "fe-btn primary", href: "/auth/login" }, ic("github"), "Ou se connecter avec GitHub (OAuth)"), btn("Ouvrir Paramètres › Git", "key-round", () => go("Git"), "primary")),
+      step(3, "Sélectionnez ou créez un projet", "Un nom suffit : le dépôt, le workflow et GitHub Pages sont configurés automatiquement.")));
 }
 
 async function render(target) {
@@ -448,7 +448,7 @@ async function render(target) {
   try {
     if (label !== "Git" && !LS("fe_token") && !S.proxy && !["Sécurité"].includes(label))
       box.append(onboarding());
-    else if (PROJ.includes(label) && !cur()) box.append(h("div", { class: "fe-card" }, "Aucun projet sélectionné.", btn("Choisir un projet", "folder-git-2", () => document.getElementById("project-switcher").click(), "primary")));
+    else if (PROJ.includes(label) && !cur()) box.append(h("div", { class: "fe-card" }, "Aucun projet sélectionné.", btn("Sélectionner un projet", "folder-git-2", () => document.getElementById("project-switcher").click(), "primary")));
     else { if (PROJ.includes(label) && window.DP.projBar) await window.DP.projBar(box, label); await fn(box); }
   } catch (e) { box.append(h("div", { class: "fe-card" }, "Erreur : " + e.message)); } finally { sk.remove(); }
   icons();
@@ -460,7 +460,7 @@ window.Deploy = {
   action: (a) => {
     if (a === "new") { go("Projets"); setTimeout(() => { const f = document.getElementById("fe-new"); f?.scrollIntoView({ behavior: "smooth", block: "center" }); }, 300); }
     if (a === "refresh") { S.repos = null; S.cur && render(S.cur); }
-    if (a === "deploy") act(() => { if (!cur()) throw new Error("Choisis d'abord un projet."); return deploy(cur()); });
+    if (a === "deploy") act(() => { if (!cur()) throw new Error("Sélectionnez d'abord un projet."); return deploy(cur()); });
   },
 };
 

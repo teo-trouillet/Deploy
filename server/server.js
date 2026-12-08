@@ -17,7 +17,7 @@ const verifySig = (secret, raw, header = '') => safeEq('sha256=' + crypto.create
 const cookies = (req) => Object.fromEntries((req.headers.cookie || '').split(';').map((c) => c.trim().split(/=(.*)/s).slice(0, 2)).filter((x) => x[0]));
 const notifyBody = (ev) => {
   const r = ev.workflow_run; if (ev.action !== 'completed' || !r || r.conclusion !== 'failure') return null;
-  const text = `❌ Déploiement en échec : ${ev.repository.full_name} (${r.head_branch} ${r.head_sha.slice(0, 7)}) ${r.html_url}`;
+  const text = `Échec du déploiement : ${ev.repository.full_name} (${r.head_branch} ${r.head_sha.slice(0, 7)}) ${r.html_url}`;
   return { text, content: text };
 };
 async function checkDns(domain, user, r = dns) {
@@ -44,15 +44,15 @@ function createServer() {
     const url = new URL(req.url, 'http://x'), p = url.pathname, s = session(req);
     try {
       if (p === '/auth/login') {
-        if (!E.GITHUB_CLIENT_ID) return json(res, 501, { error: 'OAuth non configuré' });
+        if (!E.GITHUB_CLIENT_ID) return json(res, 501, { error: 'OAuth GitHub non configuré' });
         const st = crypto.randomBytes(16).toString('hex');
         res.writeHead(302, { 'Set-Cookie': `st=${sign(st)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=600${secure()}`, Location: `https://github.com/login/oauth/authorize?client_id=${E.GITHUB_CLIENT_ID}&scope=repo%20workflow&state=${st}` });
         return res.end();
       }
       if (p === '/auth/callback') {
-        if (unsign(cookies(req).st) !== url.searchParams.get('state')) return json(res, 400, { error: 'state invalide' });
+        if (unsign(cookies(req).st) !== url.searchParams.get('state')) return json(res, 400, { error: 'Paramètre state invalide' });
         const t = await (await fetch('https://github.com/login/oauth/access_token', { method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify({ client_id: E.GITHUB_CLIENT_ID, client_secret: E.GITHUB_CLIENT_SECRET, code: url.searchParams.get('code') }) })).json();
-        if (!t.access_token) return json(res, 400, { error: 'échange OAuth refusé' });
+        if (!t.access_token) return json(res, 400, { error: 'Échange du code OAuth refusé' });
         const u = await (await gh(t.access_token, '/user')).json(), sid = crypto.randomBytes(24).toString('hex');
         sessions.set(sid, { token: t.access_token, login: u.login, exp: Date.now() + SESSION_TTL });
         res.writeHead(302, { 'Set-Cookie': `sid=${sign(sid)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=28800${secure()}`, Location: '/' });
@@ -61,11 +61,11 @@ function createServer() {
       if (p === '/healthz') return json(res, 200, { ok: true });
       if (p === '/api/me') return s ? json(res, 200, { login: s.login, backend: true }) : json(res, 401, { backend: true, oauth: !!E.GITHUB_CLIENT_ID });
       // Routes d'écriture : en-tête personnalisé obligatoire (protection CSRF).
-      if (req.method !== 'GET' && req.headers['x-requested-with'] !== 'deploy' && p !== '/webhook/github') return json(res, 403, { error: 'en-tête manquant' });
+      if (req.method !== 'GET' && req.headers['x-requested-with'] !== 'deploy' && p !== '/webhook/github') return json(res, 403, { error: 'En-tête requis manquant' });
       if (p === '/auth/logout') { sessions.delete(unsign(cookies(req).sid)); return json(res, 200, { ok: true }, { 'Set-Cookie': 'sid=; Max-Age=0; Path=/' }); }
       if (p === '/webhook/github' && req.method === 'POST') {
         const raw = await body(req);
-        if (!E.WEBHOOK_SECRET || !verifySig(E.WEBHOOK_SECRET, raw, req.headers['x-hub-signature-256'])) return json(res, 401, { error: 'signature invalide' });
+        if (!E.WEBHOOK_SECRET || !verifySig(E.WEBHOOK_SECRET, raw, req.headers['x-hub-signature-256'])) return json(res, 401, { error: 'Signature invalide' });
         const n = notifyBody(JSON.parse(raw));
         if (n && E.NOTIFY_WEBHOOK_URL) await fetch(E.NOTIFY_WEBHOOK_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(n) }).catch(() => {});
         return json(res, 200, { notified: !!n });
@@ -73,30 +73,30 @@ function createServer() {
       if (p.startsWith('/api/') && !s) return json(res, 401, { error: 'Non connecté' });
       if (p.startsWith('/api/gh/')) {
         const rest = p.slice(7) + url.search;
-        if (!/^\/[\w\-./?=&%,:+@]*$/.test(rest) || rest.includes('..')) return json(res, 400, { error: 'chemin refusé' });
+        if (!/^\/[\w\-./?=&%,:+@]*$/.test(rest) || rest.includes('..')) return json(res, 400, { error: 'Chemin refusé' });
         const r = await gh(s.token, rest, { method: req.method, body: ['GET', 'HEAD'].includes(req.method) ? undefined : await body(req) });
         res.writeHead(r.status, { 'Content-Type': r.headers.get('content-type') || 'application/json', 'x-ratelimit-remaining': r.headers.get('x-ratelimit-remaining') || '' });
         return res.end(r.status === 204 ? undefined : Buffer.from(await r.arrayBuffer()));
       }
       if (p === '/api/secrets' && req.method === 'POST') {
         const { repo, name, value } = JSON.parse(await body(req));
-        if (!/^[\w.-]+\/[\w.-]+$/.test(repo || '') || !/^[A-Z_][A-Z0-9_]*$/.test(name || '') || typeof value !== 'string' || !value) return json(res, 422, { error: 'Nom en MAJUSCULES_ET_TIRETS_BAS et valeur requis.' });
+        if (!/^[\w.-]+\/[\w.-]+$/.test(repo || '') || !/^[A-Z_][A-Z0-9_]*$/.test(name || '') || typeof value !== 'string' || !value) return json(res, 422, { error: 'Un nom en majuscules (A-Z, 0-9, _) et une valeur sont requis.' });
         const r = await sealSecret(s.token, repo, name, value);
-        return r.ok ? json(res, 200, { ok: true }) : json(res, r.status, { error: 'GitHub a refusé le secret (droits du token ?).' });
+        return r.ok ? json(res, 200, { ok: true }) : json(res, r.status, { error: 'GitHub a refusé le secret (droits du jeton ?).' });
       }
       if (p === '/api/dns') {
         const d = (url.searchParams.get('domain') || '').toLowerCase(), u = url.searchParams.get('user') || '';
-        if (!/^(?!-)[a-z0-9.-]+\.[a-z]{2,}$/.test(d) || !/^[\w-]+$/.test(u)) return json(res, 422, { error: 'domaine invalide' });
+        if (!/^(?!-)[a-z0-9.-]+\.[a-z]{2,}$/.test(d) || !/^[\w-]+$/.test(u)) return json(res, 422, { error: 'Domaine invalide' });
         return json(res, 200, await checkDns(d, u));
       }
       // Fichiers statiques : liste blanche appliquée au chemin RÉSOLU (et non au chemin brut),
       // sinon `/css/..%2F.env` passerait le filtre puis serait normalisé vers `.env`.
-      let rel; try { rel = decodeURIComponent(p === '/' ? '/index.html' : p); } catch { return json(res, 404, { error: 'introuvable' }); }
+      let rel; try { rel = decodeURIComponent(p === '/' ? '/index.html' : p); } catch { return json(res, 404, { error: 'Ressource introuvable' }); }
       const file = path.resolve(ROOT, '.' + rel), top = path.relative(ROOT, file).split(path.sep)[0];
-      if (rel.includes('\0') || !file.startsWith(ROOT + path.sep) || !PUBLIC.has(top) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) return json(res, 404, { error: 'introuvable' });
+      if (rel.includes('\0') || !file.startsWith(ROOT + path.sep) || !PUBLIC.has(top) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) return json(res, 404, { error: 'Ressource introuvable' });
       res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Frame-Options': 'DENY' });
       fs.createReadStream(file).pipe(res);
-    } catch (e) { json(res, 500, { error: 'Erreur serveur' }); }
+    } catch (e) { json(res, 500, { error: 'Erreur interne du serveur' }); }
   });
 }
 module.exports = { createServer, sign, unsign, verifySig, notifyBody, checkDns };
