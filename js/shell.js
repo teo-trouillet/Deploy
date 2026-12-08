@@ -127,24 +127,24 @@ const contentTitle = document.getElementById("content-title");
 const contentBody = document.querySelector(".content-body");
 
 const pageDescriptions = {
-    "Publications": "Publie et retrouve les versions de ton site.",
-    "Tags": "Marque un commit comme version.",
-    "Changelog": "Liste des changements entre deux versions.",
+    "Publications": "Publiez et retrouvez les versions de votre site.",
+    "Tags": "Associez un tag à un commit pour identifier une version.",
+    "Changelog": "Liste des modifications entre deux versions.",
     "Comparer": "Différences de fichiers entre deux versions ou branches.",
-    "Général": "Informations du projet sélectionné.",
-    "Git": "Connecte ton compte avec un token personnel.",
+    "Général": "Informations et réglages du projet sélectionné.",
+    "Git": "Connectez votre compte GitHub avec un jeton d'accès personnel.",
     "Environnements": "Production et previews par pull request.",
-    "Variables d'environnement": "Variables d'environnement utilisables par tes workflows.",
+    "Variables d'environnement": "Variables et secrets utilisables par vos workflows.",
     "Déploiements": "Historique des déploiements, journaux, relance et restauration.",
-    "Support": "Tickets d'aide du projet, créés comme issues GitHub.",
-    "Projets": "Tes dépôts GitHub : sélectionne-en un pour ouvrir son dashboard.",
-    "Activité": "Dernière activité de ton compte GitHub.",
+    "Support": "Tickets d'assistance du projet, créés sous forme d'issues GitHub.",
+    "Projets": "Vos dépôts GitHub : sélectionnez-en un pour ouvrir son tableau de bord.",
+    "Activité": "Activité récente de votre compte GitHub.",
     "Aperçu": "Vue d'ensemble du projet sélectionné.",
-    "Fichiers": "Parcours, édite et pousse des fichiers directement sur GitHub.",
-    "Journaux": "Journal des déploiements, commits et pull requests.",
+    "Fichiers": "Parcourez, modifiez et poussez des fichiers directement sur GitHub.",
+    "Journaux": "Journaux d'exécution des déploiements.",
     "Domaines": "URL GitHub Pages, domaine personnalisé et HTTPS.",
     "Statistiques": "Trafic des 14 derniers jours.",
-    "Sécurité": "Comment ton token est protégé."
+    "Sécurité": "Protection de votre jeton d'accès."
 };
 
 let swapT, firstPage = true;
@@ -186,7 +186,7 @@ function renderPage(label) {
 
     const description = document.createElement("p");
     description.textContent = pageDescriptions[label]
-        || `Bienvenue dans la section ${label}.`;
+        || `Section ${label}.`;
 
     page.append(heading, description);
     contentBody.appendChild(page);
@@ -249,7 +249,7 @@ function openPalette() {
     const list = D.h("div", { class: "pop-list" });
     let items = [...document.querySelectorAll(".nav-item span")].map((s) => { const l = s.textContent.trim(); return { t: l, i: "corner-down-right", run: () => D.go(l) }; });
     items.push({ t: "Action : nouveau projet", i: "plus", run: () => window.Deploy.action("new") }, { t: "Action : déployer le projet", i: "rocket", run: () => window.Deploy.action("deploy") },
-        { t: "Action : rafraîchir", i: "refresh-cw", run: () => window.Deploy.action("refresh") }, { t: "Action : changer de thème", i: "sun-moon", run: () => document.getElementById("theme-toggle").click() });
+        { t: "Action : actualiser", i: "refresh-cw", run: () => window.Deploy.action("refresh") }, { t: "Action : changer de thème", i: "sun-moon", run: () => document.getElementById("theme-toggle").click() });
     const draw = () => {
         const q = input.value.toLowerCase(), rows = items.filter((x) => x.t.toLowerCase().includes(q)).slice(0, 12);
         list.replaceChildren(...rows.map((x, k) => D.h("button", { type: "button", class: "pop-item" + (k === 0 ? " active" : ""), onclick: () => { close(); x.run(); } }, D.ic(x.i), D.h("span", {}, x.t))));

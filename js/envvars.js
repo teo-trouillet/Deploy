@@ -10,8 +10,8 @@ const KNOWN = {
   NODE_VERSION: ["Version de Node (22 par défaut)", "22"],
   INSTALL_COMMAND: ["Commande d'installation", "pnpm install"],
   ROOT_DIR: ["Dossier racine (monorepo)", "."],
-  SPA_FALLBACK: ["Application monopage : copie index.html vers 404.html", "true"],
-  SCHEDULED_REBUILD: ["Rebuild planifié chaque jour à 4 h UTC", "true"],
+  SPA_FALLBACK: ["Application monopage (SPA) : copie index.html vers 404.html", "true"],
+  SCHEDULED_REBUILD: ["Reconstruction planifiée chaque jour à 4 h UTC", "true"],
 };
 const PUBLIC = /^(VITE_|PUBLIC_|NEXT_PUBLIC_|REACT_APP_|GATSBY_|NUXT_PUBLIC_|ASTRO_PUBLIC_)/;
 const byName = (a, b) => a.name.localeCompare(b.name);
@@ -67,7 +67,7 @@ const nameCell = (name, sub, chips = []) => h("div", { class: "ev-name" },
 const chipsFor = (n) => [KNOWN[n] && h("span", { class: "cf-chip" }, "Build"), PUBLIC.test(n) && h("span", { class: "cf-chip" }, "Publique")].filter(Boolean);
 
 async function vEnv(root) {
-  const repo = cur(); if (!repo) return root.append(h("div", { class: "fe-empty" }, "Choisis un projet."));
+  const repo = cur(); if (!repo) return root.append(h("div", { class: "fe-empty" }, "Sélectionnez un projet."));
   const [vd, sd] = await Promise.all([
     gh(`/repos/${repo}/actions/variables?per_page=100`),
     gh(`/repos/${repo}/actions/secrets?per_page=100`).catch(() => null)]);
@@ -130,7 +130,7 @@ async function vEnv(root) {
     const submit = () => {
       const name = n.value.trim();
       const bad = secret ? !/^[A-Z_][A-Z0-9_]*$/.test(name) || /^GITHUB_/.test(name) : !/^[A-Za-z_][A-Za-z0-9_]*$/.test(name) || /^GITHUB_/i.test(name);
-      if (bad) return toast(secret ? "Nom en MAJUSCULES_ET_TIRETS_BAS, sans préfixe GITHUB_." : "Nom invalide : lettres, chiffres et _, sans préfixe GITHUB_.", true);
+      if (bad) return toast(secret ? "Nom en majuscules, chiffres et tirets bas (_), sans préfixe GITHUB_." : "Nom invalide : lettres, chiffres et tirets bas (_) uniquement, sans préfixe GITHUB_.", true);
       (secret ? saveSecret : saveVar)(name, v.value);
     };
     const keys = (e) => { if (e.key === "Enter") submit(); else if (e.key === "Escape") stop(); };
@@ -142,7 +142,7 @@ async function vEnv(root) {
 
   // La grande dalle noire en bas de la liste ; un clic la remplace par le formulaire.
   const addBlock = (secret) => adding ? addForm(secret)
-    : h("button", { type: "button", class: "ev-add", onclick: () => { adding = true; editing = null; draw(); } }, secret ? "Ajouter un nouveau secret" : "Ajouter une nouvelle variable");
+    : h("button", { type: "button", class: "ev-add", onclick: () => { adding = true; editing = null; draw(); } }, secret ? "Ajouter un secret" : "Ajouter une variable");
 
   // ---------- Onglet Config ----------
   function configPanel() {
@@ -151,14 +151,14 @@ async function vEnv(root) {
       ? editRow({ name: v.name, sub: KNOWN[v.name]?.[0], chips: chipsFor(v.name), value: v.value, placeholder: KNOWN[v.name]?.[1] || "valeur", onSave: (val) => saveVar(v.name, val) })
       : h("div", { class: "ev-row" }, nameCell(v.name, KNOWN[v.name]?.[0], chipsFor(v.name)), h("span", { class: "ev-val", title: v.value }, v.value),
         h("div", { class: "ev-acts" }, btn("Modifier", "pencil", () => edit("v:" + v.name), "ghost"), delBtn(() => delVar(v.name)))));
-    if (unset.length) rows.push(h("div", { class: "ev-sep" }, "Réglages de build disponibles, pas encore définis"),
+    if (unset.length) rows.push(h("div", { class: "ev-sep" }, "Réglages de build disponibles (non définis)"),
       ...unset.map((k) => editing === "v:" + k
         ? editRow({ name: k, sub: KNOWN[k][0], chips: chipsFor(k), value: "", placeholder: KNOWN[k][1], onSave: (val) => saveVar(k, val) })
         : h("div", { class: "ev-row unset" }, nameCell(k, KNOWN[k][0], chipsFor(k)), h("span", { class: "ev-val" }, "—"),
           h("div", { class: "ev-acts" }, btn("Définir", "plus", () => edit("v:" + k), "ghost")))));
-    if (!rows.length) rows.push(h("div", { class: "ev-empty" }, D.S.q ? "Aucun résultat." : "Aucune variable pour l'instant."));
+    if (!rows.length) rows.push(h("div", { class: "ev-empty" }, D.S.q ? "Aucun résultat." : "Aucune variable définie."));
     return [
-      h("p", { class: "ev-note" }, "Visibles par toute personne qui a accès au dépôt. Les variables préfixées VITE_, PUBLIC_, NEXT_PUBLIC_, REACT_APP_, GATSBY_, NUXT_PUBLIC_ ou ASTRO_PUBLIC_ sont injectées dans le build et finissent dans le site publié : n'y mets jamais de secret."),
+      h("p", { class: "ev-note" }, "Visibles par toute personne ayant accès au dépôt. Les variables préfixées VITE_, PUBLIC_, NEXT_PUBLIC_, REACT_APP_, GATSBY_, NUXT_PUBLIC_ ou ASTRO_PUBLIC_ sont injectées dans le build et se retrouvent dans le site publié : n'y stockez jamais d'information confidentielle."),
       h("div", { class: "ev-card" }, ...rows, addBlock(false))];
   }
 
@@ -166,15 +166,15 @@ async function vEnv(root) {
   function secretPanel() {
     const list = (secrets || []).filter((s) => match(s.name));
     const rows = secrets === null
-      ? [h("div", { class: "ev-empty" }, "Impossible de lire les secrets : vérifie que ton token a le droit « repo ».")]
+      ? [h("div", { class: "ev-empty" }, "Impossible de lire les secrets : vérifiez que votre jeton dispose du droit « repo ».")]
       : list.map((s) => editing === "s:" + s.name
         ? editRow({ name: s.name, sub: "La valeur actuelle n'est jamais affichée", value: "", secret: true, placeholder: "Nouvelle valeur", onSave: (val) => saveSecret(s.name, val) })
         : h("div", { class: "ev-row" }, nameCell(s.name, "Mis à jour " + ago(s.updated_at || s.created_at)),
           h("span", { class: "ev-val mask", "aria-label": "Valeur masquée" }, "••••••••••••"),
           h("div", { class: "ev-acts" }, btn("Modifier", "pencil", () => edit("s:" + s.name), "ghost"), delBtn(() => delSecret(s.name)))));
-    if (secrets && !rows.length) rows.push(h("div", { class: "ev-empty" }, D.S.q ? "Aucun résultat." : "Aucun secret pour l'instant."));
+    if (secrets && !rows.length) rows.push(h("div", { class: "ev-empty" }, D.S.q ? "Aucun résultat." : "Aucun secret défini."));
     return [
-      h("p", { class: "ev-note" }, "Chiffrés dans ton navigateur avant envoi à GitHub. Une fois créé, un secret ne peut plus être lu : tu peux seulement remplacer sa valeur ou le supprimer. Utilisables dans tes workflows via ${{ secrets.NOM }} ; le workflow Deploy ne les injecte pas dans le build."),
+      h("p", { class: "ev-note" }, "Chiffrés dans votre navigateur avant envoi à GitHub. Une fois créé, un secret ne peut plus être consulté : vous pouvez uniquement le remplacer ou le supprimer. Utilisables dans vos workflows via ${{ secrets.NOM }} ; le workflow Deploy ne les injecte pas dans le build."),
       h("div", { class: "ev-card" }, ...rows, addBlock(true))];
   }
 

@@ -31,7 +31,7 @@ function progress(title) {
       list.append(cur);
     },
     done(onGo) {
-      finish(); head.classList.add("ok"); sub.textContent = "Ton projet est prêt.";
+      finish(); head.classList.add("ok"); sub.textContent = "Votre projet est prêt.";
       const go = btn("Accéder au projet", "arrow-right", () => { close(); if (onGo) onGo(); }, "primary");
       foot.append(go); icons(); go.focus();
     },
@@ -48,9 +48,9 @@ const FLOW = {
 };
 const METHODS = [
   ["github", "github", "Continuer avec GitHub", "Importer un dépôt existant", "", true],
-  ["hello", "globe", "Commencer avec Hello World !", "Une page d'accueil prête à publier", "green"],
+  ["hello", "globe", "Démarrer avec une page d'accueil", "Une page minimale, prête à être publiée", "green"],
   ["tpl", "compass", "Choisir un modèle", "Portfolio, lien en bio, page en construction…", "blue"],
-  ["upload", "folder-open", "Importer tes fichiers statiques", "HTML, CSS, JS, images : un seul commit", "amber"],
+  ["upload", "folder-open", "Importer des fichiers statiques", "HTML, CSS, JS, images : un seul commit", "amber"],
 ];
 const MAX_FILES = 300;
 const readB64 = (f) => new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(r.result.split(",")[1]); r.onerror = ko; r.readAsDataURL(f); });
@@ -111,7 +111,7 @@ function wizard() {
   const backBtn = () => btn("Retour", null, prev, "ghost");
   const nextBtn = (label = "Suivant", fn = next) => btn(label, "arrow-right", fn, "primary");
 
-  const stepMethod = () => pane("Créer quelque chose de nouveau", "Pars d'un modèle, connecte un dépôt ou importe ton code.",
+  const stepMethod = () => pane("Nouveau projet", "Partez d'un modèle, connectez un dépôt ou importez votre code.",
     h("div", { class: "cf-wz-opts" }, METHODS.map(([m, icon, t, d, c, dot]) => h("button", { type: "button", class: "cf-wz-opt", onclick: () => setMethod(m) },
       h("span", { class: "cf-wz-ico " + c }, ic(icon), dot && h("i", { class: "fe-dot ok" })), h("span", { class: "cf-wz-t" }, h("b", {}, t), h("small", {}, d))))));
 
@@ -130,14 +130,14 @@ function wizard() {
       own.replaceChildren(...owners.map((o) => h("option", { value: o }, o))); draw();
     }).catch((e) => list.replaceChildren(h("p", { class: "cf-none" }, e.message)));
     own.addEventListener("change", draw); q.addEventListener("input", draw);
-    return pane("Sélectionner un dépôt", "Choisis le dépôt GitHub à déployer.", [h("div", { class: "cf-wz-row" }, own, q), list], backBtn(), go);
+    return pane("Sélectionner un dépôt", "Sélectionnez le dépôt GitHub à déployer.", [h("div", { class: "cf-wz-row" }, own, q), list], backBtn(), go);
   };
 
   const stepTpl = () => {
     const grid = h("div", { class: "cf-wz-tpls" }, Object.keys(TEMPLATES).map((k) => h("button", { type: "button", class: "cf-wz-tpl", "aria-pressed": String(k === D.tpl), onclick: (e) => {
       D.tpl = k; grid.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b === e.currentTarget)));
     } }, ic("layout-template"), k)));
-    return pane("Choisir un modèle", "Une base de site statique que tu personnaliseras ensuite.", grid, backBtn(), nextBtn());
+    return pane("Choisir un modèle", "Une base de site statique à personnaliser ensuite.", grid, backBtn(), nextBtn());
   };
 
   const stepFiles = () => {
@@ -145,15 +145,15 @@ function wizard() {
     const set = (fs) => {
       D.items = fs.length ? toItems(fs) : [];
       const n = D.items.length, tooMany = n > MAX_FILES, hasIndex = D.items.some((x) => /^index\.html?$/i.test(x.path));
-      sum.textContent = !n ? "Aucun fichier sélectionné." : tooMany ? `${n} fichiers : maximum ${MAX_FILES}.` : `${n} fichier(s) · ${fmtSize(D.items.reduce((a, x) => a + x.f.size, 0))}${hasIndex ? "" : " · pas d'index.html à la racine"}`;
+      sum.textContent = !n ? "Aucun fichier sélectionné." : tooMany ? `${n} fichiers sélectionnés : la limite est de ${MAX_FILES}.` : `${n} fichier(s) · ${fmtSize(D.items.reduce((a, x) => a + x.f.size, 0))}${hasIndex ? "" : " · index.html absent à la racine"}`;
       go.disabled = !n || tooMany; drop.classList.toggle("has", n > 0);
     };
     const fin = h("input", { type: "file", multiple: true, hidden: true, onchange: () => set([...fin.files]) });
     const din = h("input", { type: "file", multiple: true, hidden: true, webkitdirectory: "", onchange: () => set([...din.files]) });
     const drop = h("div", { class: "cf-wz-drop", ondragover: (e) => { e.preventDefault(); drop.classList.add("over"); }, ondragleave: () => drop.classList.remove("over"),
       ondrop: (e) => { e.preventDefault(); drop.classList.remove("over"); set([...e.dataTransfer.files]); } },
-      ic("upload-cloud"), h("b", {}, "Dépose tes fichiers ici"), h("div", { class: "cf-wz-btns" }, btn("Choisir des fichiers", null, () => fin.click()), btn("Choisir un dossier", null, () => din.click())), sum, fin, din);
-    return pane("Importer tes fichiers", "Ils seront poussés en un seul commit dans un nouveau dépôt.", drop, backBtn(), go);
+      ic("upload-cloud"), h("b", {}, "Déposez vos fichiers ici"), h("div", { class: "cf-wz-btns" }, btn("Choisir des fichiers", null, () => fin.click()), btn("Choisir un dossier", null, () => din.click())), sum, fin, din);
+    return pane("Importer vos fichiers", "Ils seront envoyés en un seul commit dans un nouveau dépôt.", drop, backBtn(), go);
   };
 
   const stepFinal = () => {
@@ -178,11 +178,11 @@ function wizard() {
         L.done(() => window.DP.setProject(full, "Déploiements"));
       } catch (e) { L.close(); throw e; }
     }), "primary");
-    const p = pane("Configurer et déployer", gh_ ? "Règle ton projet puis déploie-le sur GitHub Pages." : "Donne un nom à ton projet : le dépôt GitHub et le site sont créés pour toi.",
+    const p = pane("Configurer et déployer", gh_ ? "Configurez votre projet puis déployez-le sur GitHub Pages." : "Nommez votre projet : le dépôt GitHub et le site sont créés automatiquement.",
       gh_ ? [chip, ...F.map((x) => x.row), note] : [h("label", { class: "cf-wz-f" }, h("span", { class: "cf-wz-lab" }, "Nom du projet"), name), note], backBtn(), run);
     p._on = () => {
       if (gh_) { chip.href = "https://github.com/" + D.repo; chip.replaceChildren(ic("github"), h("span", {}, D.repo), ic("external-link")); note.textContent = "Le workflow .github/workflows/deploy.yml sera ajouté (ou remplacé) dans ce dépôt, sur sa branche par défaut."; }
-      else { note.textContent = D.method === "upload" ? `${D.items.length} fichier(s) importé(s) · dépôt public, déploiement auto et previews par PR.` : `Modèle : ${D.tpl} · dépôt public, déploiement auto et previews par PR.`; setTimeout(() => name.focus({ preventScroll: true }), 650); }
+      else { note.textContent = D.method === "upload" ? `${D.items.length} fichier(s) importé(s) · dépôt public, déploiement automatique et previews par pull request.` : `Modèle : ${D.tpl} · dépôt public, déploiement automatique et previews par pull request.`; setTimeout(() => name.focus({ preventScroll: true }), 650); }
       icons();
     };
     return p;
@@ -201,7 +201,7 @@ function wizard() {
   view.style.transition = "none";
   add(stepMethod()); show(0);
   requestAnimationFrame(() => requestAnimationFrame(() => (view.style.transition = "")));
-  return h("div", { class: "cf-wz", id: "fe-new" }, h("div", { class: "cf-wz-label" }, "Créer une app"), frame, h("div", { class: "cf-wz-side" }, side));
+  return h("div", { class: "cf-wz", id: "fe-new" }, h("div", { class: "cf-wz-label" }, "Nouveau projet"), frame, h("div", { class: "cf-wz-side" }, side));
 }
 
 /* ---------- Vue Projets ---------- */
@@ -219,7 +219,7 @@ async function vProjects(root) {
     cells[r.full_name] = { dot, lab, msg };
     return h("div", { class: "cf-prj", tabindex: "0", role: "link", onclick: () => open(r), onkeydown: (e) => e.key === "Enter" && open(r) },
       h("span", { class: "fe-avatar" }, r.name[0].toUpperCase()),
-      h("div", { class: "cf-prj-main" }, h("b", {}, h("span", { class: "cf-prj-name" }, r.name), h("em", { class: "cf-chip" }, r.private ? "Privé" : "Public")), h("span", { class: "cf-by" }, r.has_pages ? `${r.owner.login}.github.io/${r.name}` : "Pas de déploiement")),
+      h("div", { class: "cf-prj-main" }, h("b", {}, h("span", { class: "cf-prj-name" }, r.name), h("em", { class: "cf-chip" }, r.private ? "Privé" : "Public")), h("span", { class: "cf-by" }, r.has_pages ? `${r.owner.login}.github.io/${r.name}` : "Non déployé")),
       msg, h("span", { class: "cf-st" }, dot, lab), h("time", {}, ago(r.pushed_at)));
   });
   const alerts = h("span", { class: "cf-strip-txt" }, "Vérification…");
@@ -228,7 +228,7 @@ async function vProjects(root) {
   root.append(h("div", { class: "cf-two" },
     h("div", { class: "cf-card" }, h("div", { class: "cf-card-head" }, h("b", {}, "Projets"), h("span", { class: "cf-chip" }, String(rs.length))), rows.length ? rows : h("p", { class: "cf-none pad" }, "Aucun projet.")),
     h("div", { class: "cf-side" },
-      h("div", { class: "cf-card" }, h("div", { class: "cf-card-head" }, h("b", {}, "Utilisation")), h("div", { class: "cf-pad" }, kv("Projets", all.length), kv("Pages actif", pages), kv("Privés", priv))),
+      h("div", { class: "cf-card" }, h("div", { class: "cf-card-head" }, h("b", {}, "Synthèse")), h("div", { class: "cf-pad" }, kv("Projets", all.length), kv("GitHub Pages actif", pages), kv("Privés", priv))),
       h("div", { class: "cf-card" }, h("div", { class: "cf-card-head" }, h("b", {}, "Alertes")), h("div", { class: "cf-pad row" }, ic("bell"), alerts)),
       all.length > 0 && h("div", { class: "cf-card" }, h("div", { class: "cf-card-head" }, h("b", {}, "Projets récents")), all.slice(0, 3).map(li)))));
   icons();
@@ -238,7 +238,7 @@ async function vProjects(root) {
     const x = d.workflow_runs[0]; if (!x) return;
     const c = cells[r.full_name]; c.dot.className = "fe-dot " + dotOf(x); c.lab.textContent = state(x); c.msg.textContent = x.display_title; if (x.conclusion === "failure") fails++;
   }).catch(() => {})));
-  alerts.textContent = fails ? `${fails} projet avec un dernier déploiement en échec.` : "Aucune alerte.";
+  alerts.textContent = fails ? `${fails} projet${fails > 1 ? "s" : ""} avec un dernier déploiement en échec.` : "Aucune alerte.";
 }
 VIEWS["Projets"] = vProjects;
 })();

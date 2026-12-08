@@ -1,7 +1,7 @@
 (() => {
 const { h, ic, btn, gh, act, toast, ago, dur, S, SET, cur, icons, deploy, setupAuto, render, go, toB64, fromB64, match, repos, VIEWS, loading } = window.DP;
 const encPath = (x) => x.split("/").map(encodeURIComponent).join("/");
-const empty = (root) => root.append(h("div", { class: "fe-empty" }, "Choisis un projet."));
+const empty = (root) => root.append(h("div", { class: "fe-empty" }, "Sélectionnez un projet."));
 const link = (href, label, icon = "external-link") => h("a", { class: "fe-btn", href, target: "_blank", rel: "noopener" }, ic(icon), label);
 const days = (n) => [...Array(n)].map((_, i) => new Date(Date.now() - (n - 1 - i) * 864e5).toISOString().slice(0, 10));
 const dl = (k) => k.slice(8) + "/" + k.slice(5, 7);
@@ -37,14 +37,14 @@ async function vOverview(root) {
     h("div", { class: "fe-prodhead" }, h("b", {}, "Déploiement de production"), h("div", { class: "fe-acts" }, link(m.html_url, "GitHub"), btn("Restauration instantanée", "undo-2", () => go("Déploiements")), url && link(url, "Visiter"))),
     h("div", { class: "fe-prodbody" }, h("div", { class: "fe-thumb" }, url && h("iframe", { src: url, loading: "lazy", sandbox: "", tabindex: "-1", title: "Aperçu" })),
       h("div", { class: "fe-details" }, kv("Déploiement", host), kv("Domaines", url ? h("a", { href: url, target: "_blank", rel: "noopener" }, host) : "—"),
-        h("div", { class: "fe-two" }, kv("Statut", h("span", { class: "fe-scell" }, h("span", { class: "fe-dot " + (!last ? "" : last.status !== "completed" ? "run" : last.conclusion === "success" ? "ok" : "fail") }), last ? (last.status === "completed" ? (last.conclusion === "success" ? "Prêt" : last.conclusion) : "En cours") : "—")), kv("Créé", last ? ago(last.created_at) : "—")),
+        h("div", { class: "fe-two" }, kv("Statut", h("span", { class: "fe-scell" }, h("span", { class: "fe-dot " + (!last ? "" : last.status !== "completed" ? "run" : last.conclusion === "success" ? "ok" : "fail") }), last ? (last.status === "completed" ? (last.conclusion === "success" ? "Prêt" : ({ failure: "Échec", cancelled: "Annulé" }[last.conclusion] || last.conclusion)) : "En cours") : "—")), kv("Créé", last ? ago(last.created_at) : "—")),
         kv("Source", h("div", { class: "fe-mono" }, m.default_branch), h("div", { class: "fe-meta" }, last ? `${last.head_sha.slice(0, 7)} ${last.display_title}` : "—")))),
-    h("div", { class: "fe-prodfoot" }, h("span", { class: "fe-meta" }, `Pour mettre à jour la production, pousse sur la branche ${m.default_branch}.`), btn("Déploiements", "list-filter", () => go("Déploiements")))));
+    h("div", { class: "fe-prodfoot" }, h("span", { class: "fe-meta" }, `Pour mettre à jour la production, poussez sur la branche ${m.default_branch}.`), btn("Déploiements", "list-filter", () => go("Déploiements")))));
   const reco = [["Connecter un dépôt Git", true], ["Ajouter un domaine personnalisé", !!url && !/github\.io/.test(url)], ["Déploiement de preview", !!wf && fromB64(wf.content).includes("pr-preview")], ["Voir le trafic", false]];
   root.append(h("div", { class: "fe-grid3" },
     panel(`Recommandations ${reco.filter((x) => x[1]).length}/${reco.length}`, ...reco.map(([t, v]) => h("div", { class: "fe-reco" + (v ? " done" : "") }, ic(v ? "check" : "circle"), t))),
     panel("Observabilité · 14 j", stat("Déploiements", r14.length), stat("Échecs", f14), stat("Taux d'erreur", r14.length ? Math.round((f14 / r14.length) * 100) + " %" : "0 %")),
-    panel("Statistiques", h("span", { class: "fe-meta" }, "Trafic, pages populaires et clones de ton dépôt."), btn("Voir les statistiques", "bar-chart-3", () => go("Statistiques")))));
+    panel("Statistiques", h("span", { class: "fe-meta" }, "Trafic, pages populaires et clones de votre dépôt."), btn("Voir les statistiques", "bar-chart-3", () => go("Statistiques")))));
   root.append(h("div", { class: "fe-sec" }, "Branches actives"), h("div", { class: "fe-list" }, brs.map((b) => h("div", { class: "fe-row" }, ic("git-branch"), h("div", { class: "fe-main" }, h("b", {}, b.name), h("span", { class: "fe-meta" }, b.protected ? "protégée" : "branche")), link(`https://github.com/${repo}/tree/${b.name}`, "Ouvrir")))));
   const ls = ok.slice(0, 20).reverse(), ok14 = perDay(runs, "created_at", ds, (r) => r.conclusion === "success"), ko14 = perDay(runs, "created_at", ds, (r) => r.conclusion === "failure");
   root.append(h("div", { class: "fe-sec" }, "Activité"), h("div", { class: "fe-grid" },
@@ -59,25 +59,25 @@ async function vPreviews(root) {
   const m = await gh(`/repos/${repo}`);
   let ready = false;
   try { ready = fromB64((await gh(`/repos/${repo}/contents/.github/workflows/deploy.yml`)).content).includes("pr-preview"); } catch (e) { /* absent */ }
-  if (!ready) return root.append(panel("Previews par pull request", h("span", { class: "fe-meta" }, "Chaque PR obtient sa propre URL de test, supprimée automatiquement à la fermeture. Il faut installer le workflow (déploiement auto + previews)."),
+  if (!ready) return root.append(panel("Previews par pull request", h("span", { class: "fe-meta" }, "Chaque pull request dispose de sa propre URL de test, supprimée automatiquement à sa fermeture. L'installation du workflow (déploiement automatique et previews) est requise."),
     btn("Activer les previews", "git-pull-request", () => act(async () => { const L = loading("Activation des previews", 3); try { await setupAuto(repo, L); } finally { L.close(); } render(S.cur); }), "primary")));
   const base = ((await pagesUrl(repo)) || `https://${m.owner.login}.github.io/${m.name}/`).replace(/\/$/, "");
   const [prs, dirs, brs] = await Promise.all([gh(`/repos/${repo}/pulls?state=open&per_page=30`), gh(`/repos/${repo}/contents/pr-preview?ref=gh-pages`).catch(() => []), gh(`/repos/${repo}/branches?per_page=100`)]);
   const up = new Set(dirs.map((x) => x.name));
   const sel = h("select", { class: "fe-select" }, brs.filter((b) => ![m.default_branch, "gh-pages"].includes(b.name)).map((b) => h("option", { value: b.name }, b.name)));
   const title = h("input", { class: "fe-input", placeholder: "Titre de la pull request" });
-  root.append(panel("Nouvelle preview", h("span", { class: "fe-meta" }, "Choisis une branche (avec au moins un commit d'avance) : une PR est créée et un build de preview démarre."),
+  root.append(panel("Nouvelle preview", h("span", { class: "fe-meta" }, "Sélectionnez une branche (avec au moins un commit d'avance) : une pull request est créée et le build de preview démarre."),
     h("div", { class: "fe-bar", style: "margin:0" }, sel, title, btn("Créer la PR", "git-pull-request", () => act(async () => {
-      if (!sel.value) throw new Error("Aucune branche à prévisualiser : crée-en une sur GitHub.");
+      if (!sel.value) throw new Error("Aucune branche à prévisualiser : créez-en une sur GitHub.");
       await gh(`/repos/${repo}/pulls`, { method: "POST", body: { title: title.value || "Preview " + sel.value, head: sel.value, base: m.default_branch } }); render(S.cur);
-    }, "PR créée : la preview se construit"), "primary"))));
+    }, "Pull request créée : la preview est en cours de construction"), "primary"))));
   const rows = prs.filter((p) => match(p.title, p.head.ref)).map((p) => {
     const u = `${base}/pr-preview/pr-${p.number}/`, built = up.has("pr-" + p.number);
     return h("div", { class: "fe-row" }, h("span", { class: "fe-dot " + (built ? "ok" : "run") }),
-      h("div", { class: "fe-main" }, h("b", {}, `#${p.number} ${p.title}`), h("span", { class: "fe-meta" }, `${p.head.ref} → ${m.default_branch} · ${p.user.login} · ${ago(p.updated_at)} · ${built ? "preview prête" : "build en cours…"}`)),
+      h("div", { class: "fe-main" }, h("b", {}, `#${p.number} ${p.title}`), h("span", { class: "fe-meta" }, `${p.head.ref} → ${m.default_branch} · ${p.user.login} · ${ago(p.updated_at)} · ${built ? "preview disponible" : "build en cours"}`)),
       built && link(u, "Visiter"), built && btn("Copier", "copy", () => navigator.clipboard.writeText(u).then(() => toast("URL copiée"))),
-      btn("Fusionner", "git-merge", () => confirm(`Fusionner #${p.number} et déployer en production ?`) && act(async () => { await gh(`/repos/${repo}/pulls/${p.number}/merge`, { method: "PUT", body: { merge_method: "squash" } }); render(S.cur); }, "Fusionnée : déploiement en production")),
-      btn("Fermer", "x", () => act(async () => { await gh(`/repos/${repo}/pulls/${p.number}`, { method: "PATCH", body: { state: "closed" } }); render(S.cur); }, "PR fermée : preview supprimée")));
+      btn("Fusionner", "git-merge", () => confirm(`Fusionner #${p.number} et déployer en production ?`) && act(async () => { await gh(`/repos/${repo}/pulls/${p.number}/merge`, { method: "PUT", body: { merge_method: "squash" } }); render(S.cur); }, "Pull request fusionnée : déploiement en production en cours")),
+      btn("Fermer", "x", () => act(async () => { await gh(`/repos/${repo}/pulls/${p.number}`, { method: "PATCH", body: { state: "closed" } }); render(S.cur); }, "Pull request fermée : preview supprimée")));
   });
   root.append(h("div", { class: "fe-list" }, rows.length ? rows : h("div", { class: "fe-empty" }, "Aucune pull request ouverte.")));
   if (prs.some((p) => !up.has("pr-" + p.number))) S.timer = setTimeout(() => render(S.cur), 12000);
@@ -86,9 +86,9 @@ async function vPreviews(root) {
 function commitCard(repo, m, path) {
   const inp = h("input", { type: "file", multiple: true });
   const msg = h("input", { class: "fe-input", value: "Update via Deploy", style: "flex:1;min-width:220px" });
-  return panel("Commit et push", h("span", { class: "fe-meta" }, `Importe un ou plusieurs fichiers : un seul commit est poussé sur ${m.default_branch}${path ? " dans /" + path : ""}, ce qui déclenche le déploiement.`), inp,
+  return panel("Commit et push", h("span", { class: "fe-meta" }, `Importez un ou plusieurs fichiers : un seul commit est poussé sur ${m.default_branch}${path ? " dans /" + path : ""}, ce qui déclenche le déploiement.`), inp,
     h("div", { class: "fe-bar", style: "margin:0" }, msg, btn("Commit et push", "upload", () => act(async () => {
-      const files = [...inp.files]; if (!files.length) throw new Error("Choisis au moins un fichier.");
+      const files = [...inp.files]; if (!files.length) throw new Error("Sélectionnez au moins un fichier.");
       const L = loading("Commit sur " + m.default_branch, 4);
       try {
         L.step("Lecture de la branche");
@@ -103,7 +103,7 @@ function commitCard(repo, m, path) {
         L.step("Création du commit");
         const t = await gh(`/repos/${repo}/git/trees`, { method: "POST", body: { base_tree: head.tree.sha, tree } });
         const c = await gh(`/repos/${repo}/git/commits`, { method: "POST", body: { message: msg.value || "Update via Deploy", tree: t.sha, parents: [ref.object.sha] } });
-        L.step("Push sur GitHub");
+        L.step("Envoi vers GitHub");
         await gh(`/repos/${repo}/git/refs/heads/${m.default_branch}`, { method: "PATCH", body: { sha: c.sha } });
         L.close(); go("Déploiements");
       } catch (e) { L.close(); throw e; }
@@ -117,7 +117,7 @@ async function vFiles(root) {
   const data = await gh(`/repos/${repo}/contents/${encPath(path)}?ref=${m.default_branch}`);
   const crumbs = h("div", { class: "fe-crumbs" }, btn(m.name, "folder-git-2", () => { S.path = ""; render(S.cur); }), ...path.split("/").filter(Boolean).flatMap((seg, i, a) => [h("span", { class: "fe-meta" }, "/"), h("button", { type: "button", class: "fe-crumb", onclick: () => { S.path = a.slice(0, i + 1).join("/"); render(S.cur); } }, seg)]));
   if (!Array.isArray(data)) {
-    if (data.size > 200000 || /\.(png|jpe?g|gif|webp|ico|woff2?|pdf|zip)$/i.test(data.name)) return root.append(crumbs, panel(data.name, h("span", { class: "fe-meta" }, "Fichier binaire ou trop gros pour l'éditeur."), link(data.html_url, "Voir sur GitHub")));
+    if (data.size > 200000 || /\.(png|jpe?g|gif|webp|ico|woff2?|pdf|zip)$/i.test(data.name)) return root.append(crumbs, panel(data.name, h("span", { class: "fe-meta" }, "Fichier binaire ou trop volumineux pour l'éditeur."), link(data.html_url, "Voir sur GitHub")));
     const ta = h("textarea", { class: "fe-editor", spellcheck: "false" }); ta.value = fromB64(data.content);
     const msg = h("input", { class: "fe-input", value: "Update " + data.name, style: "flex:1" });
     return root.append(crumbs, ta, h("div", { class: "fe-bar" }, msg, btn("Commit et déployer", "git-commit-horizontal", () => act(async () => {
@@ -140,7 +140,7 @@ async function getMeta(repo) {
 }
 const NEED = ["Aperçu", "Déploiements", "Journaux", "Fichiers", "Domaines", "Variables d'environnement", "Statistiques", "Général", "Environnements", "Publications", "Tags", "Changelog", "Comparer", "Support"];
 const syncSwitcher = () => {
-  swName.textContent = cur() ? short(cur()) : "Choisir un projet";
+  swName.textContent = cur() ? short(cur()) : "Sélectionner un projet";
   sw.classList.toggle("attn", !cur());
   document.querySelectorAll(".nav-item").forEach((i) => i.classList.toggle("needs-project", !cur() && NEED.includes(i.querySelector("span")?.textContent.trim())));
 };
@@ -150,7 +150,7 @@ async function projBar(box, label) {
   document.getElementById("content-title").textContent = `/ ${m.name} / ${label}`;
   box.append(h("div", { class: "fe-head" }, h("div", { class: "fe-main" }, h("b", { class: "fe-title" }, m.name), h("span", { class: "fe-meta" }, `${m.owner.login} · ${m.private ? "privé" : "public"} · ${m.default_branch}`)),
     btn("Déployer", "rocket", () => act(async () => { await deploy(repo, m.default_branch); go("Déploiements"); }), "primary"),
-    btn("Déploiement auto", "git-branch", () => confirm("Installer le workflow (déploiement à chaque push + previews par PR) ?") && act(async () => { const L = loading("Configuration de " + m.name, 3); try { await setupAuto(repo, L); } finally { L.close(); } delete cache[repo]; go(label); }, "Déploiement auto et previews activés")),
+    btn("Déploiement automatique", "git-branch", () => confirm("Installer le workflow (déploiement à chaque push et previews par pull request) ?") && act(async () => { const L = loading("Configuration de " + m.name, 3); try { await setupAuto(repo, L); } finally { L.close(); } delete cache[repo]; go(label); }, "Déploiement automatique et previews activés")),
     m._url && link(m._url, "Visiter"), link(m.html_url, "GitHub")));
 }
 
@@ -184,18 +184,18 @@ async function vGeneral(root) {
     const inp = h("input", { class: "fe-input", placeholder: name }), ok = btn("Supprimer définitivement", "trash-2", () => { o.remove(); res(true); }, "danger");
     ok.disabled = true; inp.addEventListener("input", () => (ok.disabled = inp.value.trim() !== name));
     const o = h("div", { class: "fe-overlay" }, h("div", { class: "fe-loader" }, h("span", { class: "fe-lico danger" }, ic("trash-2")), h("b", { class: "fe-ltitle" }, `Supprimer ${name} ?`),
-      h("span", { class: "fe-meta" }, "Le dépôt GitHub, son code, ses déploiements et ses previews seront supprimés définitivement. Cette action est irréversible."), h("span", { class: "fe-meta", style: "margin-top:10px" }, `Tape « ${name} » pour confirmer`), inp,
+      h("span", { class: "fe-meta" }, "Le dépôt GitHub, son code, ses déploiements et ses previews seront supprimés définitivement. Cette action est irréversible."), h("span", { class: "fe-meta", style: "margin-top:10px" }, `Saisissez « ${name} » pour confirmer`), inp,
       h("div", { class: "fe-bar", style: "margin:10px 0 0;justify-content:flex-end" }, btn("Annuler", "x", () => { o.remove(); res(false); }), ok)));
     document.body.appendChild(o); icons(); inp.focus();
   });
   const del = () => act(async () => {
     if (!(await askDelete(m.name))) return;
     const L = loading("Suppression de " + m.name, 2); L.step("Suppression du dépôt GitHub");
-    try { await gh(`/repos/${m.full_name}`, { method: "DELETE" }); } catch (e) { L.close(); throw new Error(/admin|delete_repo|Forbidden|Must have/i.test(e.message) ? "Suppression refusée : ajoute le droit delete_repo à ton token (Paramètres › Git)." : e.message); }
+    try { await gh(`/repos/${m.full_name}`, { method: "DELETE" }); } catch (e) { L.close(); throw new Error(/admin|delete_repo|Forbidden|Must have/i.test(e.message) ? "Suppression refusée : ajoutez le droit delete_repo à votre jeton (Paramètres › Git)." : e.message); }
     L.step("Nettoyage"); SET("fe_repo"); S.repos = null; window.DP.syncSwitcher(); L.done(); toast("Projet supprimé"); setTimeout(() => { L.close(); go("Projets"); }, 700);
   });
   const danger = h("div", { class: "fe-set fe-danger" }, h("div", { class: "fe-setbody" }, h("b", {}, "Zone de danger"), h("p", { class: "fe-meta" }, "Supprime définitivement ce projet : dépôt GitHub, code, déploiements et previews. Cette action est irréversible.")),
-    h("div", { class: "fe-setfoot fe-footrow" }, h("span", { class: "fe-meta" }, "Nécessite le droit delete_repo sur ton token."), btn("Supprimer le projet", "trash-2", del, "danger")));
+    h("div", { class: "fe-setfoot fe-footrow" }, h("span", { class: "fe-meta" }, "Nécessite le droit delete_repo sur votre jeton."), btn("Supprimer le projet", "trash-2", del, "danger")));
   const idcard = h("div", { class: "fe-idcard" }, h("img", { class: "fe-uava lg", src: m.owner.avatar_url, alt: "" }), h("div", { class: "fe-main" }, h("b", { class: "fe-herotitle" }, m.name), h("span", { class: "fe-meta" }, m.description || `${m.owner.login} · ${m.default_branch}`)),
     h("span", { class: "fe-pill " + (m.private ? "prev" : "prod") }, m.private ? "Privé" : "Public"), link(m.html_url, "GitHub"));
   const nameIn = h("input", { class: "fe-input", value: m.name }), descIn = h("input", { class: "fe-input", value: m.description || "", placeholder: "Courte description du projet" });
@@ -207,7 +207,7 @@ async function vGeneral(root) {
   root.append(h("div", { class: "fe-settings" }, idcard,
     set("Nom du projet", "Nom du dépôt GitHub qui héberge ce projet. L'URL GitHub Pages change avec le nom.", h("div", { class: "fe-field" }, h("span", {}, `github.com/${m.owner.login}/`), nameIn, btn("Renommer", "pencil", () => { const n = nameIn.value.trim(); if (!/^[\w.-]+$/.test(n)) return toast("Nom invalide (lettres, chiffres, - _ .).", true); if (n !== m.name && confirm(`Renommer ${m.name} en ${n} ?`)) patch({ name: n }, "Projet renommé"); })), "Les anciens liens GitHub sont redirigés automatiquement."),
     set("Description", "Affichée sur la carte du projet et sur GitHub.", h("div", { class: "fe-field" }, descIn, btn("Enregistrer", "check", () => patch({ description: descIn.value.trim() }, "Description enregistrée"), "primary")), "Visible sur la page GitHub du dépôt."),
-    set("ID du projet", "Utilisé pour interagir avec l'API GitHub.", h("div", { class: "fe-field" }, h("code", {}, String(m.id)), btn("Copier", "copy", () => navigator.clipboard.writeText(String(m.id)).then(() => toast("ID copié")))), "Identifiant numérique du dépôt."),
+    set("ID du projet", "Identifiant utilisé par l'API GitHub.", h("div", { class: "fe-field" }, h("code", {}, String(m.id)), btn("Copier", "copy", () => navigator.clipboard.writeText(String(m.id)).then(() => toast("ID copié")))), "Identifiant numérique du dépôt."),
     set("Branche de production", "Chaque push sur cette branche déclenche un déploiement.", h("div", { class: "fe-field" }, h("code", {}, m.default_branch)), "Modifiable depuis GitHub › Settings › Branches."),
     set("Visibilité", "Détermine qui peut voir le code du dépôt.", h("div", { class: "fe-field" }, h("code", {}, m.private ? "Privé" : "Public"), link(m.html_url, "Ouvrir sur GitHub")), "Gérée par GitHub."), danger));
 }
@@ -220,16 +220,16 @@ const tagRow = (t, onDel) => h("div", { class: "fe-row" }, ic("tag"), h("div", {
 
 async function vReleases(root) {
   const repo = cur(), m = await gh(`/repos/${repo}`), rel = await gh(`/repos/${repo}/releases?per_page=30`);
-  const tag = h("input", { class: "fe-input", placeholder: "v1.0.0" }), name = h("input", { class: "fe-input", placeholder: "Titre (optionnel)" }), notes = h("textarea", { class: "fe-input fe-ta", placeholder: "Notes de version (Markdown). Vide = générées automatiquement." });
-  root.append(panel("Publier une release", h("span", { class: "fe-meta" }, `Crée un tag sur ${m.default_branch} et publie la release GitHub.`), h("div", { class: "fe-bar", style: "margin:0" }, tag, name), notes,
-    btn("Publier la release", "tag", () => act(async () => { if (!tag.value.trim()) throw new Error("Indique un nom de tag."); await gh(`/repos/${repo}/releases`, { method: "POST", body: { tag_name: tag.value.trim(), name: name.value || tag.value.trim(), body: notes.value, target_commitish: m.default_branch, generate_release_notes: !notes.value } }); render(S.cur); }, "Release publiée"), "primary")));
+  const tag = h("input", { class: "fe-input", placeholder: "v1.0.0" }), name = h("input", { class: "fe-input", placeholder: "Titre (optionnel)" }), notes = h("textarea", { class: "fe-input fe-ta", placeholder: "Notes de version (Markdown). Laissez vide pour les générer automatiquement." });
+  root.append(panel("Publier une version", h("span", { class: "fe-meta" }, `Créez un tag sur ${m.default_branch} et publiez la version sur GitHub.`), h("div", { class: "fe-bar", style: "margin:0" }, tag, name), notes,
+    btn("Publier la version", "tag", () => act(async () => { if (!tag.value.trim()) throw new Error("Indiquez un nom de tag."); await gh(`/repos/${repo}/releases`, { method: "POST", body: { tag_name: tag.value.trim(), name: name.value || tag.value.trim(), body: notes.value, target_commitish: m.default_branch, generate_release_notes: !notes.value } }); render(S.cur); }, "Version publiée"), "primary")));
   root.append(h("div", { class: "fe-sec" }, "Publications"), rel.length ? h("div", { class: "fe-list" }, rel.filter((x) => match(x.tag_name, x.name)).map((x) => h("div", { class: "fe-row" }, ic("package"), h("div", { class: "fe-main" }, h("b", {}, x.name || x.tag_name), h("span", { class: "fe-meta" }, `${x.tag_name} · ${ago(x.published_at || x.created_at)}${x.prerelease ? " · pré-version" : ""}`)), link(x.html_url, "Ouvrir"),
-    btn("Supprimer", "trash-2", () => confirm("Supprimer cette release ?") && act(async () => { await gh(`/repos/${repo}/releases/${x.id}`, { method: "DELETE" }); render(S.cur); }, "Release supprimée"))))) : empt("package", "Aucune release", "Publie ta première version pour la retrouver ici."));
+    btn("Supprimer", "trash-2", () => confirm("Supprimer cette version ?") && act(async () => { await gh(`/repos/${repo}/releases/${x.id}`, { method: "DELETE" }); render(S.cur); }, "Version supprimée"))))) : empt("package", "Aucune version publiée", "Publiez une première version pour la retrouver ici."));
 }
 async function vTags(root) {
   const repo = cur(), m = await gh(`/repos/${repo}`), tags = await gh(`/repos/${repo}/tags?per_page=100`), name = h("input", { class: "fe-input", placeholder: "v1.0.1" });
-  root.append(panel("Nouveau tag", h("span", { class: "fe-meta" }, `Pose un tag sur le dernier commit de ${m.default_branch}.`), h("div", { class: "fe-bar", style: "margin:0" }, name, btn("Créer le tag", "tag", () => act(async () => { const n = name.value.trim(); if (!n) throw new Error("Indique un nom de tag."); const ref = await gh(`/repos/${repo}/git/ref/heads/${m.default_branch}`); await gh(`/repos/${repo}/git/refs`, { method: "POST", body: { ref: "refs/tags/" + n, sha: ref.object.sha } }); render(S.cur); }, "Tag créé"), "primary"))));
-  root.append(h("div", { class: "fe-sec" }, "Tags"), tags.length ? h("div", { class: "fe-list" }, tags.filter((t) => match(t.name)).map((t) => tagRow(t, () => confirm("Supprimer le tag " + t.name + " ?") && act(async () => { await gh(`/repos/${repo}/git/refs/tags/${t.name}`, { method: "DELETE" }); render(S.cur); }, "Tag supprimé")))) : empt("tag", "Aucun tag", "Crée un tag pour marquer une version."));
+  root.append(panel("Nouveau tag", h("span", { class: "fe-meta" }, `Associez un tag au dernier commit de ${m.default_branch}.`), h("div", { class: "fe-bar", style: "margin:0" }, name, btn("Créer le tag", "tag", () => act(async () => { const n = name.value.trim(); if (!n) throw new Error("Indiquez un nom de tag."); const ref = await gh(`/repos/${repo}/git/ref/heads/${m.default_branch}`); await gh(`/repos/${repo}/git/refs`, { method: "POST", body: { ref: "refs/tags/" + n, sha: ref.object.sha } }); render(S.cur); }, "Tag créé"), "primary"))));
+  root.append(h("div", { class: "fe-sec" }, "Tags"), tags.length ? h("div", { class: "fe-list" }, tags.filter((t) => match(t.name)).map((t) => tagRow(t, () => confirm("Supprimer le tag " + t.name + " ?") && act(async () => { await gh(`/repos/${repo}/git/refs/tags/${t.name}`, { method: "DELETE" }); render(S.cur); }, "Tag supprimé")))) : empt("tag", "Aucun tag", "Créez un tag pour identifier une version."));
 }
 async function cmpView(root, log) {
   const repo = cur(), m = await gh(`/repos/${repo}`), all = await refs(repo), t0 = (await gh(`/repos/${repo}/tags?per_page=1`).catch(() => []))[0]?.name;
@@ -239,8 +239,8 @@ async function cmpView(root, log) {
     if (log) {
       const md = c.commits.slice().reverse().map((x) => `- ${x.commit.message.split("\n")[0]} (${x.sha.slice(0, 7)})`).join("\n");
       out.replaceChildren(...(c.commits.length ? [h("div", { class: "fe-bar" }, h("span", { class: "fe-meta" }, `${c.ahead_by} commit(s) depuis ${base.value}`), btn("Copier en Markdown", "copy", () => navigator.clipboard.writeText(md).then(() => toast("Changelog copié")))), h("pre", { class: "fe-log" }, md)] : [empt("scroll-text", "Aucun changement", "Les deux versions sont identiques.")]));
-    } else out.replaceChildren(h("div", { class: "fe-stats" }, stat("Commits d'avance", c.ahead_by), stat("En retard", c.behind_by), stat("Fichiers modifiés", c.files.length)),
-      c.files.length ? h("div", { class: "fe-list" }, c.files.map((f) => h("div", { class: "fe-row" }, ic("file-text"), h("div", { class: "fe-main" }, h("b", {}, f.filename), h("span", { class: "fe-meta" }, f.status)), h("span", { class: "fe-meta fe-mono" }, `+${f.additions} −${f.deletions}`)))) : empt("git-compare", "Aucune différence", "Ces deux références contiennent les mêmes fichiers."));
+    } else out.replaceChildren(h("div", { class: "fe-stats" }, stat("Commits en avance", c.ahead_by), stat("Commits en retard", c.behind_by), stat("Fichiers modifiés", c.files.length)),
+      c.files.length ? h("div", { class: "fe-list" }, c.files.map((f) => h("div", { class: "fe-row" }, ic("file-text"), h("div", { class: "fe-main" }, h("b", {}, f.filename), h("span", { class: "fe-meta" }, { added: "Ajouté", modified: "Modifié", removed: "Supprimé", renamed: "Renommé" }[f.status] || f.status)), h("span", { class: "fe-meta fe-mono" }, `+${f.additions} −${f.deletions}`)))) : empt("git-compare", "Aucune différence", "Ces deux références contiennent les mêmes fichiers."));
     icons();
   });
   root.append(h("div", { class: "fe-bar" }, h("span", { class: "fe-meta" }, log ? "Depuis" : "Base"), base, h("span", { class: "fe-meta" }, log ? "jusqu'à" : "Comparer à"), head, btn(log ? "Générer" : "Comparer", "git-compare", run, "primary")), out);
@@ -249,11 +249,11 @@ async function cmpView(root, log) {
 async function vSupport(root) {
   const repo = cur(), issues = (await gh(`/repos/${repo}/issues?state=all&per_page=50`)).filter((i) => !i.pull_request), list = h("div");
   const st = h("select", { class: "fe-select chip", onchange: () => draw() }, ["Tous", "Ouverts", "Fermés"].map((x) => h("option", {}, "Statut : " + x)));
-  const t = h("input", { class: "fe-input", placeholder: "Résumé du problème" }), b = h("textarea", { class: "fe-input fe-ta", placeholder: "Décris ce qui se passe (étapes, URL, logs…)" });
-  const form = h("div", { class: "fe-card", hidden: true }, h("b", {}, "Nouveau ticket"), t, b, btn("Envoyer", "send", () => act(async () => { if (!t.value.trim()) throw new Error("Ajoute un titre."); await gh(`/repos/${repo}/issues`, { method: "POST", body: { title: t.value.trim(), body: b.value } }); render(S.cur); }, "Ticket créé"), "primary"));
+  const t = h("input", { class: "fe-input", placeholder: "Résumé du problème" }), b = h("textarea", { class: "fe-input fe-ta", placeholder: "Décrivez le problème rencontré (étapes, URL, journaux…)" });
+  const form = h("div", { class: "fe-card", hidden: true }, h("b", {}, "Nouveau ticket"), t, b, btn("Envoyer", "send", () => act(async () => { if (!t.value.trim()) throw new Error("Ajoutez un titre."); await gh(`/repos/${repo}/issues`, { method: "POST", body: { title: t.value.trim(), body: b.value } }); render(S.cur); }, "Ticket créé"), "primary"));
   const draw = () => {
     const f = st.value.slice(9), rows = issues.filter((i) => (f === "Tous" || (f === "Ouverts") === (i.state === "open")) && match(i.title));
-    list.replaceChildren(rows.length ? h("div", { class: "fe-list" }, rows.map((i) => h("div", { class: "fe-row" }, h("span", { class: "fe-state " + i.state }, ic(i.state === "open" ? "circle-dot" : "circle-check")), h("div", { class: "fe-main" }, h("b", {}, `#${i.number} ${i.title}`), h("span", { class: "fe-meta" }, `${i.user.login} · ${i.state === "open" ? "ouvert" : "fermé"} ${ago(i.updated_at)}`)), h("span", { class: "fe-pill" }, ic("message-circle"), String(i.comments)), link(i.html_url, "Ouvrir")))) : empt("message-circle", "Aucun ticket", "Crée un ticket pour obtenir de l'aide.", btn("Nouveau ticket", "plus", () => { form.hidden = false; t.focus(); }, "primary")));
+    list.replaceChildren(rows.length ? h("div", { class: "fe-list" }, rows.map((i) => h("div", { class: "fe-row" }, h("span", { class: "fe-state " + i.state }, ic(i.state === "open" ? "circle-dot" : "circle-check")), h("div", { class: "fe-main" }, h("b", {}, `#${i.number} ${i.title}`), h("span", { class: "fe-meta" }, `${i.user.login} · ${i.state === "open" ? "ouvert" : "fermé"} ${ago(i.updated_at)}`)), h("span", { class: "fe-pill" }, ic("message-circle"), String(i.comments)), link(i.html_url, "Ouvrir")))) : empt("message-circle", "Aucun ticket", "Créez un ticket pour contacter l'assistance.", btn("Nouveau ticket", "plus", () => { form.hidden = false; t.focus(); }, "primary")));
     icons();
   };
   root.append(h("div", { class: "fe-bar" }, st, h("span", { style: "flex:1" }), btn("Nouveau ticket", "plus", () => { form.hidden = !form.hidden; }, "primary")), form, list);
@@ -288,7 +288,7 @@ async function vLogs(root) {
   S.logRunId = selectedId;
   const selected = runs.find((r) => String(r.id) === selectedId) || runs[0];
   const top = h("div", { class: "fe-log-top" },
-    h("div", {}, h("h2", {}, "Journaux de déploiement"), h("p", { class: "fe-meta" }, repo + " · Consulte les étapes d’une seule exécution à la fois")),
+    h("div", {}, h("h2", {}, "Journaux de déploiement"), h("p", { class: "fe-meta" }, repo + " · Consultez les étapes d’une exécution à la fois")),
     h("div", { class: "fe-log-actions" }, link(repoUrl + "/actions", "Toutes les exécutions"), btn("Actualiser", "refresh-cw", () => render(S.cur)))
   );
   const picker = h("select", { class: "fe-select fe-deploy-picker", "aria-label": "Choisir un déploiement" },
@@ -311,7 +311,7 @@ async function vLogs(root) {
         h("span", {}, ic("clock-3"), formatDate(selected.created_at))
       )
     ),
-    h("div", { class: "fe-deploy-hero-actions" }, link(selected.html_url || repoUrl + "/actions", "Ouvrir les logs complets", "external-link"))
+    h("div", { class: "fe-deploy-hero-actions" }, link(selected.html_url || repoUrl + "/actions", "Ouvrir les journaux complets", "external-link"))
   );
   const metrics = h("div", { class: "fe-deploy-metrics" },
     h("div", { class: "fe-deploy-metric" }, h("span", { class: "fe-meta" }, "Workflow"), h("b", {}, selected.name || "Workflow")),
@@ -320,7 +320,7 @@ async function vLogs(root) {
     h("div", { class: "fe-deploy-metric" }, h("span", { class: "fe-meta" }, "Événement"), h("b", {}, selected.event || "—"))
   );
   const jobsBox = h("div", { class: "fe-deploy-jobs" }, h("div", { class: "fe-deploy-loading" }, h("span", { class: "fe-deploy-spinner" }), "Chargement des étapes de ce déploiement…"));
-  root.append(top, pickerCard, hero, metrics, h("div", { class: "fe-deploy-section-head" }, h("div", {}, h("h3", {}, "Étapes du déploiement"), h("p", { class: "fe-meta" }, "Jobs et étapes de l’exécution sélectionnée uniquement.")), h("span", { class: "fe-deploy-count" }, "Chargement…")), jobsBox);
+  root.append(top, pickerCard, hero, metrics, h("div", { class: "fe-deploy-section-head" }, h("div", {}, h("h3", {}, "Étapes du déploiement"), h("p", { class: "fe-meta" }, "Jobs et étapes de l’exécution sélectionnée.")), h("span", { class: "fe-deploy-count" }, "Chargement…")), jobsBox);
 
   try {
     const data = await gh(`/repos/${repo}/actions/runs/${selected.id}/jobs?per_page=100`);
@@ -386,17 +386,17 @@ async function vAnalytics(root) {
       h("div", { class: "fe-card fe-flush" }, tabs, box), h("div", { class: "fe-grid" }, panel("Sources", ...ref.map((x) => h("div", { class: "fe-kv" }, h("span", {}, x.referrer), h("b", {}, String(x.count)))), !ref.length && h("span", { class: "fe-meta" }, "Aucune donnée")),
         panel("Pages populaires", ...pth.map((x) => h("div", { class: "fe-kv" }, h("span", {}, x.path), h("b", {}, String(x.count)))), !pth.length && h("span", { class: "fe-meta" }, "Aucune donnée"))));
     pick(0);
-  } catch (e) { root.append(panel("Trafic indisponible", h("span", { class: "fe-meta" }, e.message + " (les stats de trafic demandent les droits d'écriture sur le dépôt)."))); }
+  } catch (e) { root.append(panel("Trafic indisponible", h("span", { class: "fe-meta" }, e.message + " (les statistiques de trafic requièrent un accès en écriture au dépôt)."))); }
 }
 Object.assign(VIEWS, { "Publications": vReleases, "Tags": vTags, "Changelog": (r) => cmpView(r, true), "Comparer": (r) => cmpView(r, false), "Support": vSupport, "Journaux": vLogs, "Statistiques": vAnalytics });
 async function vSecurity(root) {
   const item = (icon, t, d) => h("div", { class: "fe-secitem" }, h("span", { class: "fe-iconbox" }, ic(icon)), h("div", {}, h("b", {}, t), h("p", { class: "fe-meta" }, d)));
   root.append(h("div", { class: "fe-settings" }, h("div", { class: "fe-set" }, h("div", { class: "fe-setbody" },
-    item("hard-drive", "Token stocké localement", "Il reste dans le navigateur (session, ou localStorage si « Rester connecté »). Il n'est jamais envoyé à un serveur de Deploy."),
-    item("send", "Envoyé uniquement à GitHub", "Les requêtes partent directement vers api.github.com, rien d'autre."),
-    item("clock", "Préfère un token à durée limitée", "Choisis une expiration courte quand tu le crées : il se désactive tout seul."),
-    item("shield-check", "Droits minimaux", "repo et workflow suffisent. delete_repo n'est utile que pour supprimer un projet.")),
-    h("div", { class: "fe-setfoot fe-footrow" }, h("span", { class: "fe-meta" }, "Tu peux révoquer le token à tout moment."), link("https://github.com/settings/tokens", "Gérer mes tokens")))));
+    item("hard-drive", "Jeton stocké localement", "Il reste dans votre navigateur (session, ou localStorage si « Rester connecté » est coché). Il n'est jamais transmis à un serveur Deploy."),
+    item("send", "Envoyé uniquement à GitHub", "Les requêtes sont envoyées directement à api.github.com, et à aucun autre service."),
+    item("clock", "Privilégiez un jeton à durée limitée", "Choisissez une expiration courte à la création : le jeton se désactive automatiquement."),
+    item("shield-check", "Droits minimaux", "Les droits repo et workflow suffisent. delete_repo n'est nécessaire que pour supprimer un projet.")),
+    h("div", { class: "fe-setfoot fe-footrow" }, h("span", { class: "fe-meta" }, "Vous pouvez révoquer le jeton à tout moment."), link("https://github.com/settings/tokens", "Gérer mes jetons")))));
 }
 Object.assign(VIEWS, { "Sécurité": vSecurity });
 Object.assign(window.DP, { setProject, projBar, syncSwitcher });

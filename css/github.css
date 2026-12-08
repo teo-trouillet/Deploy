@@ -1,0 +1,153 @@
+/* =====================================================================
+   DEPLOY × GITHUB : refonte « façon page de dépôt GitHub ».
+   À charger EN DERNIER (après fixes.css). Associé à js/github.js.
+   Barre d'en-tête grise + onglets horizontaux à soulignement orangé,
+   contenu centré blanc, boutons gris / vert, cartes à bordure fine.
+   ===================================================================== */
+:root{
+  --nav-color:#f6f8fa;--content-color:#fff;--border-color:#d1d9e0;--searchbar-color:#fff;--searchbar-text-color:#59636e;
+  --nav-text-color:#59636e;--title-color:#1f2328;--icon-color:#1f2328;--user-role-color:#59636e;
+  --surface:#fff;--surface-2:#f6f8fa;--ink:#1f2328;--ink-2:#393f46;--line:#d1d9e0;--line-2:#d1d9e0b3;
+  --cf-blue:#0969da;--cf-bg:#fff;--cf-strip:#f6f8fa;--cf-mut:#59636e;
+  --gh-green:#1f883d;--gh-green-h:#1c8139;--gh-tab:#fd8c73;--gh-pop:0 8px 24px #8c959f33;
+}
+.app-view{--ok:#1a7f37;--fail:#d1242f;--accent:var(--cf-blue);--soft:color-mix(in srgb,var(--ink) 5%,transparent)}
+:root[data-theme="dark"]{
+  --nav-color:#151b23;--content-color:#0d1117;--border-color:#3d444d;--searchbar-color:#0d1117;--searchbar-text-color:#9198a1;
+  --nav-text-color:#9198a1;--title-color:#f0f6fc;--icon-color:#f0f6fc;--user-role-color:#9198a1;
+  --surface:#0d1117;--surface-2:#151b23;--ink:#f0f6fc;--ink-2:#d1d7e0;--line:#3d444d;--line-2:#3d444db3;
+  --cf-blue:#4493f8;--cf-bg:#0d1117;--cf-strip:#151b23;--cf-mut:#9198a1;--gh-green:#238636;--gh-green-h:#2ea043;--gh-pop:0 8px 24px #010409cc;
+}
+:root[data-theme="dark"] .app-view{--ok:#3fb950;--fail:#f85149}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --nav-color:#151b23;--content-color:#0d1117;--border-color:#3d444d;--searchbar-color:#0d1117;--searchbar-text-color:#9198a1;
+    --nav-text-color:#9198a1;--title-color:#f0f6fc;--icon-color:#f0f6fc;--user-role-color:#9198a1;
+    --surface:#0d1117;--surface-2:#151b23;--ink:#f0f6fc;--ink-2:#d1d7e0;--line:#3d444d;--line-2:#3d444db3;
+    --cf-blue:#4493f8;--cf-bg:#0d1117;--cf-strip:#151b23;--cf-mut:#9198a1;--gh-green:#238636;--gh-green-h:#2ea043;--gh-pop:0 8px 24px #010409cc;
+  }
+  :root:not([data-theme="light"]) .app-view{--ok:#3fb950;--fail:#f85149}
+}
+
+/* ===== Coque : plus de barre latérale, en-tête + onglets en haut ===== */
+body{display:block;transition:none;background:var(--content-color);color:var(--ink);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif}
+body .nav{display:none}
+body .content{display:grid;grid-template-rows:auto auto minmax(0,1fr);height:100vh;height:100dvh;min-height:0;background:var(--content-color)}
+body .content-header{height:64px;padding:0 232px 0 16px;gap:12px;background:var(--nav-color);z-index:5}
+body .content-header .mobile-menu,body #content-title{display:none}
+body .content-body{display:block;border:0;border-radius:0;background:var(--content-color);background-image:none;overflow:auto}
+body .content-body:has(.fe-logs){background-image:none}
+body .content-body>span{display:block;padding:24px 32px;font-size:14px}
+
+/* Fil d'Ariane (projet) */
+.gh-brand{display:flex;align-items:center;gap:12px;min-width:0}
+.gh-ico{flex:none;display:grid;place-items:center;width:32px;height:32px;border:1px solid var(--line);border-radius:6px;background:transparent;color:var(--ink);cursor:pointer;padding:0}
+.gh-ico:hover{background:var(--soft)}
+.gh-ico svg{width:16px;height:16px}
+.gh-logo{flex:none;width:32px;height:32px;border-radius:8px;background:var(--ink);color:var(--surface);display:grid;place-items:center}
+.gh-logo svg{width:18px;height:18px;fill:currentColor;stroke:none}
+.gh-crumb{display:flex;align-items:center;gap:6px;min-width:0;height:32px;padding:0 8px;border:0;border-radius:6px;background:none;color:var(--ink);font:inherit;cursor:pointer}
+.gh-crumb:hover{background:var(--soft)}
+.gh-crumb span{color:var(--cf-mut);white-space:nowrap}
+.gh-crumb b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gh-crumb svg{flex:none;width:14px;height:14px;color:var(--cf-mut)}
+
+/* Recherche façon « Type / to search » */
+body .content-header .searchbar{position:relative;left:auto;transform:none;margin-left:auto;width:272px;max-width:100%;height:32px;border-radius:6px;background:var(--searchbar-color);overflow:visible}
+body .content-header .search-icon{width:16px;height:16px;top:7px}
+body .content-header .placeholder,body .content-header .search-input{left:34px;font-size:14px}
+body .content-header .search-input{width:calc(100% - 46px);height:100%;color:var(--ink)}
+body .content-header .placeholder::after{content:" (/)";opacity:.7}
+
+/* Actions rapides : rangée de boutons carrés en haut à droite */
+body .right-rail{top:0;right:0;width:auto;height:64px;padding:0 16px;flex-direction:row;gap:12px;background:none;opacity:1;visibility:visible;pointer-events:auto;transform:none;transition:none}
+body .right-rail-actions,body .right-rail-footer{flex-direction:row;width:auto;gap:8px}
+body .right-rail-item{flex:0 0 32px;width:32px;height:32px;border:1px solid var(--line);border-radius:6px;color:var(--ink)}
+body .right-rail-item svg{width:16px;height:16px;stroke-width:1.75}
+
+/* Onglets horizontaux, soulignement orangé sur l'onglet actif */
+.gh-tabs{display:flex;align-items:stretch;gap:2px;padding:0 16px;background:var(--nav-color);border-bottom:1px solid var(--border-color);overflow-x:auto;scrollbar-width:none}
+.gh-tabs::-webkit-scrollbar{display:none}
+.gh-tab{position:relative;flex:none;display:flex;align-items:center;height:48px;padding:0 4px;border:0;background:none;color:var(--ink);font:inherit;cursor:pointer}
+.gh-tab>span{display:flex;align-items:center;gap:8px;height:32px;padding:0 8px;border-radius:6px;white-space:nowrap}
+.gh-tab:hover>span{background:var(--soft)}
+.gh-tab svg{width:16px;height:16px;color:var(--cf-mut)}
+.gh-tab.on>span{font-weight:600}
+.gh-tab.on::after{content:"";position:absolute;left:4px;right:4px;bottom:-1px;height:2px;border-radius:6px;background:var(--gh-tab)}
+.gh-tab:focus-visible{outline:2px solid var(--cf-blue);outline-offset:-2px;border-radius:6px}
+.gh-menu{position:fixed;z-index:60;min-width:248px;max-height:min(70vh,520px);overflow:auto;padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--surface);box-shadow:var(--gh-pop)}
+.gh-menu button{display:flex;align-items:center;gap:10px;width:100%;height:32px;padding:0 8px;border:0;border-radius:6px;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.gh-menu button:hover,.gh-menu button.on{background:var(--soft)}
+.gh-menu button.on{font-weight:600}
+.gh-menu svg{width:16px;height:16px;color:var(--cf-mut)}
+.gh-menu hr{margin:8px -8px;border:0;border-top:1px solid var(--line)}
+
+/* ===== Contenu : colonne centrée, titre + sous-titre + filet ===== */
+body .content-body .app-view{max-width:1280px;margin:0 auto;padding:24px 32px 64px;animation:none;font-feature-settings:normal;
+  & > h1{margin:0 0 4px;font-size:20px;font-weight:600;line-height:1.3;letter-spacing:0;font-family:inherit}
+  & > p,& .fe-desc{max-width:none;margin:0 0 24px;padding-bottom:16px;border-bottom:1px solid var(--line);font-size:14px;line-height:1.5;font-family:inherit;color:var(--cf-mut);opacity:1}
+  & .fe-sec{margin:24px 0 8px;font-size:16px;font-weight:600}
+  & .fe-head{padding-bottom:16px;border-bottom:1px solid var(--line)}
+  & .fe-title{font-size:20px;font-weight:600;letter-spacing:0}
+
+  /* Boîtes */
+  & :is(.fe-card,.cf-card,.fe-set,.fe-list,.fe-stats .fe-stat,.fe-proj,.fe-idcard,.fe-log-list,.fe-log-toolbar,.fe-deploy-hero,.fe-deploy-job,.cf-flow .cf-node,.cf-wz-card,.ev-card){border-radius:6px;border-color:var(--line);box-shadow:none}
+  & :is(.fe-card,.fe-set,.cf-card){margin-bottom:16px}
+  & .fe-card>b:first-child,& .cf-card-head{padding:8px 16px;background:var(--surface-2);border-bottom:1px solid var(--line);font-size:14px;font-weight:600;color:var(--ink)}
+  & .cf-strip{border-radius:6px;background:var(--surface-2)}
+  & :is(.fe-pill,.fe-badge,.cf-chip){border-radius:2em;font-size:12px;font-weight:500}
+  & .fe-stats .fe-stat b,& .cf-metric>b{font-size:24px;font-weight:600;letter-spacing:0}
+
+  /* Listes = tableau de fichiers GitHub */
+  & .fe-list>.fe-row{min-height:40px;padding:8px 16px;font-size:14px}
+  & .fe-list>.fe-row::before{display:none}
+  & .fe-list>.fe-row+.fe-row,& .ev-row+.ev-row{border-top:1px solid var(--line)}
+  & .fe-list>.fe-row:hover,& .cf-prj:hover{background:var(--surface-2)}
+  & .fe-bar{border-radius:6px;background:var(--surface-2)}
+
+  /* Onglets de page */
+  & .fe-tabs{gap:2px;border-bottom:1px solid var(--line);margin-bottom:16px}
+  & .fe-tab{padding:12px 8px;font-size:14px;border-radius:6px 6px 0 0}
+  & .fe-tab.active{font-weight:600;border-bottom:2px solid var(--gh-tab)}
+}
+
+/* ===== Boutons & champs ===== */
+body .fe-btn{height:32px;padding:0 12px;border-radius:6px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);font-size:14px;font-weight:500;box-shadow:none}
+body .fe-btn:hover{background:color-mix(in srgb,var(--ink) 6%,var(--surface-2));border-color:var(--line)}
+body .fe-btn.primary,body .fe-hero .fe-btn.primary{background:var(--gh-green);border-color:#1f232826;color:#fff}
+body .fe-btn.primary:hover{background:var(--gh-green-h);opacity:1}
+body .fe-btn.ghost{background:none;border-color:transparent}
+body .fe-btn.ghost:hover{background:var(--soft)}
+body .fe-btn.danger{background:var(--surface-2);border-color:var(--line);color:var(--fail)}
+body .fe-btn.danger:hover{background:var(--fail);border-color:var(--fail);color:#fff}
+body .fe-input,body .fe-select{height:32px;padding:0 12px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:14px}
+body :is(.fe-btn,.fe-input,.fe-select,.fe-editor):focus-visible{outline:2px solid var(--cf-blue);outline-offset:-1px;box-shadow:none;border-color:var(--cf-blue)}
+
+/* Variables d'environnement : la dalle noire devient une ligne d'ajout discrète */
+body .ev-tabs{border-radius:6px;background:var(--surface-2)}
+body .ev-tab.on{border-radius:6px}
+body .ev-add{min-height:48px;padding:0 16px;background:var(--surface-2);color:var(--cf-blue);font-size:14px;font-weight:500;border-top:1px solid var(--line)}
+body .ev-add::before{content:"+";margin-right:8px;font-size:1.1em}
+body .ev-add:hover{background:color-mix(in srgb,var(--ink) 6%,var(--surface-2))}
+body .ev-form{background:var(--surface-2)}
+
+/* ===== Aperçu : colonne principale + panneau latéral « À propos » ===== */
+body[data-page="apercu"] .content-body .app-view{display:grid;grid-template-columns:minmax(0,1fr) 296px;column-gap:24px;align-items:start;
+  & > *{grid-column:1;min-width:0}
+  & > h1,& > p{grid-column:1/-1}
+  & > .cf-card:last-child{grid-column:2;grid-row:3/span 8;border:0;border-radius:0;background:none;margin:0;
+    & .cf-card-head{padding:0 0 8px;background:none;border:0;font-size:16px}
+    & .cf-step{width:100%;padding:6px 0;border:0;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+    & .cf-step:hover{color:var(--cf-blue)}}
+}
+@media (max-width:1000px){body[data-page="apercu"] .content-body .app-view{display:block}body[data-page="apercu"] .app-view>.cf-card:last-child{margin-top:16px}}
+
+/* ===== Mobile ===== */
+@media (max-width:900px){
+  body .content-header{padding:0 112px 0 12px}
+  body .right-rail{padding:0 12px}
+  body .right-rail-actions{display:none}
+  body .content-header .searchbar{width:44px;min-width:0}
+  body .content-header .placeholder{display:none}
+  body .content-body .app-view{padding:16px 16px 72px}
+}

@@ -22,7 +22,7 @@ function spark(data, color) {
 
 // Boîte repliable du schéma (clic = déplier, avec animation de hauteur).
 function acc(title, items, open = false) {
-  const body = h("div", { class: "cf-acc-body" }, h("div", {}, ...(items.length ? items : [h("p", { class: "cf-none" }, "Rien pour l'instant")])));
+  const body = h("div", { class: "cf-acc-body" }, h("div", {}, ...(items.length ? items : [h("p", { class: "cf-none" }, "Aucun élément")])));
   const head = h("button", { type: "button", class: "cf-acc-head", "aria-expanded": String(open) }, h("span", {}, title), h("em", { class: "cf-count" }, String(items.length)), ic("chevron-down"));
   const box = h("div", { class: "cf-acc" + (open ? " open" : "") }, head, body);
   head.addEventListener("click", () => head.setAttribute("aria-expanded", String(box.classList.toggle("open"))));
@@ -31,7 +31,7 @@ function acc(title, items, open = false) {
 const li = (icon, label, href) => h(href ? "a" : "div", { class: "cf-li", ...(href ? { href, target: "_blank", rel: "noopener" } : {}) }, ic(icon), h("span", {}, label));
 
 async function vOverview(root) {
-  const repo = cur(); if (!repo) return root.append(h("div", { class: "fe-empty" }, "Choisis un projet."));
+  const repo = cur(); if (!repo) return root.append(h("div", { class: "fe-empty" }, "Sélectionnez un projet."));
   const m = await gh(`/repos/${repo}`);
   const [d, pages, brs, vars, wf] = await Promise.all([
     gh(`/repos/${repo}/actions/runs?per_page=100`), gh(`/repos/${repo}/pages`).catch(() => null),
@@ -74,14 +74,14 @@ async function vOverview(root) {
     h("div", { class: "cf-card" }, h("div", { class: "cf-card-head" }, h("b", {}, "Domaines et routes"), h("button", { type: "button", class: "cf-arrow", "aria-label": "Gérer les domaines", onclick: () => go("Domaines") }, ic("arrow-right"))),
       h("div", { class: "cf-dom" }, h("span", { class: "cf-k" }, "github.io", h("em", { class: "cf-chip " + (url ? "ok" : "") }, url ? "Activé" : "Désactivé")), url ? h("a", { href: url, target: "_blank", rel: "noopener" }, host) : h("span", {}, "Pas encore publié")),
       h("div", { class: "cf-dom" }, h("span", { class: "cf-k" }, "Domaine personnalisé"), h("span", {}, custom || "—")),
-      h("div", { class: "cf-dom" }, h("span", { class: "cf-k" }, "HTTPS"), h("span", {}, pages ? (pages.https_enforced ? "Forcé" : "Non forcé") : "—")))));
+      h("div", { class: "cf-dom" }, h("span", { class: "cf-k" }, "HTTPS"), h("span", {}, pages ? (pages.https_enforced ? "Imposé" : "Non imposé") : "—")))));
 
   // 4. Déploiements récents
   root.append(h("div", { class: "cf-card" }, h("div", { class: "cf-card-head" }, h("b", {}, "Déploiements"), h("button", { type: "button", class: "cf-arrow", "aria-label": "Tous les déploiements", onclick: () => go("Déploiements") }, ic("arrow-right"))),
     runs.length ? runs.slice(0, 5).map((r) => h("a", { class: "cf-dep", href: r.html_url, target: "_blank", rel: "noopener" },
       h("code", {}, r.head_sha.slice(0, 7)), h("em", { class: "cf-msg" }, r.display_title || "Sans message"),
       h("span", { class: "cf-st" }, h("i", { class: "fe-dot " + state(r) }), stateLabel(r), r.status === "completed" && h("small", {}, dur(r.run_started_at, r.updated_at))),
-      h("span", { class: "cf-chip" }, ic(isProd(r) ? "git-branch" : "git-pull-request"), r.head_branch), h("span", { class: "cf-by" }, "par " + (r.actor?.login || "—")), h("time", {}, ago(r.created_at)))) : h("p", { class: "cf-none pad" }, "Aucun déploiement : pousse un commit ou clique sur Déployer.")));
+      h("span", { class: "cf-chip" }, ic(isProd(r) ? "git-branch" : "git-pull-request"), r.head_branch), h("span", { class: "cf-by" }, "par " + (r.actor?.login || "—")), h("time", {}, ago(r.created_at)))) : h("p", { class: "cf-none pad" }, "Aucun déploiement. Poussez un commit ou lancez un déploiement.")));
 
   // 5. Étapes suivantes
   const reco = [["Connecter un dépôt Git", true, "Git"], ["Ajouter un domaine personnalisé", !!custom, "Domaines"], ["Activer les previews de PR", preview, "Environnements"], ["Définir une variable d'environnement", (vars.variables || []).length > 0, "Variables d'environnement"]];
