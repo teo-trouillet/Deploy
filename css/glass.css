@@ -85,7 +85,7 @@ html{background:radial-gradient(34% 30% at 12% 72%,var(--gh-blob),transparent 70
 .gh-panel{box-shadow:0 0 0 1px var(--gh-line),0 10px 26px -14px rgba(40,44,64,.18),inset 0 1px 0 #fff}
 :root[data-theme="dark"] .gh-panel{box-shadow:0 0 0 1px var(--gh-line),0 10px 26px -14px rgba(0,0,0,.6)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .gh-panel{box-shadow:0 0 0 1px var(--gh-line),0 10px 26px -14px rgba(0,0,0,.6)}}
-.fe-btn:not(.ghost):not(.primary):not(.danger),.fe-input,.fe-select,.gh-sel,.gh-inbox,.nav .project-switcher,.content-header .searchbar{box-shadow:0 0 0 1px rgba(0,0,0,.035),0 1px 2px rgba(0,0,0,.05),0 12px 24px -10px rgba(40,44,64,.2),inset 0 1.5px 1px #fff,inset 0 -3px 6px -2px rgba(255,255,255,.9)}
+.fe-btn:not(.ghost):not(.primary):not(.danger),.fe-input,.fe-select,.gh-sel,.gh-inbox,.nav .project-switcher,.content-header
 :root[data-theme="dark"] :is(.fe-btn:not(.ghost):not(.primary):not(.danger),.fe-input,.fe-select,.gh-sel,.gh-inbox,.nav .project-switcher,.content-header .searchbar){box-shadow:0 0 0 1px rgba(255,255,255,.07),0 12px 24px -10px rgba(0,0,0,.6),inset 0 1px 1px rgba(255,255,255,.14)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) :is(.fe-btn:not(.ghost):not(.primary):not(.danger),.fe-input,.fe-select,.gh-sel,.gh-inbox,.nav .project-switcher,.content-header .searchbar){box-shadow:0 0 0 1px rgba(255,255,255,.07),0 12px 24px -10px rgba(0,0,0,.6),inset 0 1px 1px rgba(255,255,255,.14)}}
 @media (min-width:801px){.nav{-webkit-backdrop-filter:blur(34px) saturate(1.8);backdrop-filter:blur(34px) saturate(1.8)}}
