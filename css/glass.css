@@ -1,0 +1,62 @@
+/* Liquid glass sur tous les éléments de contenu (cartes, listes, réglages, stats, onglets, champs, boutons…), d'après la capture « Howdy ».
+   À charger APRÈS home.css. S'appuie sur les variables --gh-* (clair / sombre). */
+:root{--gh-hi:rgba(255,255,255,.72);--gh-liquid:radial-gradient(130% 90% at 0% 0%,var(--gh-hi),transparent 58%),linear-gradient(180deg,var(--gh-glass),var(--gh-glass-2));
+--gh-rim:inset 0 1px 0 rgba(255,255,255,.95),inset 0 0 0 1px rgba(255,255,255,.35),inset 0 -12px 26px -16px rgba(255,255,255,.6);--gh-drop:0 24px 50px -24px rgba(0,0,0,.2),0 2px 8px rgba(0,0,0,.04);--gh-blur:blur(18px) saturate(1.5)}
+:root[data-theme="dark"]{--gh-hi:rgba(255,255,255,.09);--gh-rim:inset 0 1px 0 rgba(255,255,255,.14),inset 0 0 0 1px rgba(255,255,255,.04);--gh-drop:0 24px 50px -24px rgba(0,0,0,.7),0 2px 8px rgba(0,0,0,.2)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--gh-hi:rgba(255,255,255,.09);--gh-rim:inset 0 1px 0 rgba(255,255,255,.14),inset 0 0 0 1px rgba(255,255,255,.04);--gh-drop:0 24px 50px -24px rgba(0,0,0,.7),0 2px 8px rgba(0,0,0,.2)}}
+
+/* ===== Surfaces en verre ===== */
+.content-body .app-view :is(.fe-card,.fe-set,.fe-proj,.fe-idcard,.fe-emptycard,.fe-deploy-hero,.fe-deploy-picker-card,.fe-log-detail,.fe-log-toolbar,.fe-log-list,.fe-log-stat,.fe-deploy-metric,.fe-deploy-job,.fe-stats .fe-stat,.cf-card,.cf-strip,.cf-flow,.fe-filters,.fe-bar,.cf-wz-card){
+  background:var(--gh-liquid);border:1px solid var(--gh-edge);box-shadow:var(--gh-rim),var(--gh-drop);-webkit-backdrop-filter:var(--gh-blur);backdrop-filter:var(--gh-blur)}
+.content-body .app-view :is(.fe-card,.fe-set,.fe-idcard,.fe-emptycard,.fe-deploy-hero,.fe-deploy-picker-card,.fe-log-detail,.cf-card,.cf-flow,.cf-wz-card){border-radius:24px}
+.content-body .app-view :is(.fe-proj,.fe-log-list,.fe-log-toolbar,.fe-deploy-job,.fe-deploy-metric,.fe-log-stat,.fe-stats .fe-stat,.cf-strip,.fe-filters){border-radius:20px}
+.content-body .app-view .fe-bar{border-radius:999px;padding:8px 10px}
+.fe-card .fe-bar,.fe-set .fe-bar,.cf-card .fe-bar{background:none;border:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;border-radius:0;padding:0}
+.content-body .app-view .fe-stats{background:none;border:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+.content-body .app-view .fe-hero{background:var(--gh-liquid)!important;border:1px solid var(--gh-edge)!important;box-shadow:var(--gh-rim),var(--gh-drop)!important;-webkit-backdrop-filter:var(--gh-blur);backdrop-filter:var(--gh-blur);color:var(--gh-txt)!important}
+.fe-proj:hover{box-shadow:var(--gh-rim),0 30px 56px -22px rgba(0,0,0,.26),0 2px 8px rgba(0,0,0,.05)}
+
+/* En-têtes de carte : plus de bandeau gris, un simple filet */
+.content-body .app-view :is(.fe-card>b:first-child,.cf-card-head){background:none;color:var(--gh-txt);font-size:.82rem;font-weight:600;border-bottom:1px solid var(--gh-line)}
+.fe-prodhead,.fe-prodfoot,.fe-setfoot,.cf-wz-foot,.ev-sep,.ev-form{background:color-mix(in srgb,var(--gh-paper) 38%,transparent);border-color:var(--gh-line)}
+.fe-prodhead{border-bottom:1px solid var(--gh-line)}.fe-deploy-hero,.fe-prodhead{background-color:transparent}
+
+/* ===== Panneaux « papier » : listes et blocs imbriqués, comme le panneau blanc de la carte ===== */
+.content-body .app-view :is(.fe-list,.ev-card){background:var(--gh-paper);border:0;border-radius:20px;box-shadow:0 0 0 1px var(--gh-line),var(--gh-drop)}
+.content-body .app-view :is(.cf-node,.cf-acc,.fe-thumb,.fe-conn,.fe-pmsg,.fe-secitem,.fe-iconbox,.fe-reco:not(.done)){background:color-mix(in srgb,var(--gh-paper) 78%,transparent);box-shadow:0 0 0 1px var(--gh-line);border:0;border-radius:16px}
+.content-body .app-view .fe-empty,.content-body .app-view .fe-deploy-empty{background:var(--gh-liquid);border:1px dashed var(--gh-line);border-radius:24px;-webkit-backdrop-filter:var(--gh-blur);backdrop-filter:var(--gh-blur)}
+.fe-row,.cf-dep,.cf-prj{border-color:var(--gh-line)}
+.fe-list>.fe-row+.fe-row,.ev-row+.ev-row,.cf-prj+.cf-prj{border-top-color:var(--gh-line)}
+.cf-wz{background-color:transparent;border-color:var(--gh-edge);border-radius:28px}
+
+/* ===== Titres de page : comme « Howdy » ===== */
+.content-body .app-view>h1{text-align:center;font-size:2.1rem;font-weight:600;letter-spacing:.012em;background:linear-gradient(180deg,var(--gh-big-a),var(--gh-big-b));-webkit-background-clip:text;background-clip:text;color:transparent}
+.content-body .app-view .fe-desc,.content-body .app-view>p{margin:0 auto 30px;text-align:center;font-size:.72rem;letter-spacing:.02em;color:var(--gh-mut)}
+.content-body .app-view .fe-head{border-bottom:0}
+.content-body .app-view .fe-sec{color:var(--gh-txt)}
+
+/* ===== Boutons, champs, onglets : pilules blanches à ombre douce ===== */
+.fe-btn{height:34px;padding:0 16px;border:1px solid transparent;border-radius:999px;background:var(--gh-pill);box-shadow:var(--gh-sh);color:var(--gh-txt)}
+.fe-btn:hover{background:var(--gh-pill);border-color:transparent;filter:brightness(.97)}
+.fe-btn.primary,.fe-hero .fe-btn.primary{background:var(--ink);color:var(--surface);border-color:transparent}
+.fe-btn.danger{background:var(--fail);color:#fff;border-color:transparent}
+.fe-btn.ghost{background:none;box-shadow:none;border-color:transparent}.fe-btn.ghost:hover{background:var(--nav-item-hover-bg);filter:none}
+.fe-input,.fe-select{height:36px;padding:0 16px;border:1px solid transparent;border-radius:999px;background:var(--gh-pill);box-shadow:var(--gh-sh);color:var(--gh-txt)}
+.fe-input:hover,.fe-select:hover{border-color:transparent}
+.fe-hero .fe-input,.fe-hero .fe-select{background:var(--gh-pill)}
+.fe-ta,.fe-editor{border:1px solid var(--gh-line);border-radius:18px;background:var(--gh-paper);color:var(--gh-txt)}
+.fe-tabs,.ev-tabs{display:inline-flex;gap:2px;padding:4px;border:1px solid var(--gh-edge);border-radius:999px;background:var(--gh-liquid);box-shadow:var(--gh-rim),var(--gh-sh);-webkit-backdrop-filter:var(--gh-blur);backdrop-filter:var(--gh-blur)}
+.fe-tab,.ev-tab{height:auto;padding:7px 16px;border:0;border-radius:999px;color:var(--gh-mut)}
+.fe-tab{margin:0}
+.fe-tab.active,.ev-tab.on{background:var(--gh-pill);border:0;color:var(--gh-txt);box-shadow:var(--gh-sh)}
+.fe-tab:hover{background:none;color:var(--gh-txt)}.fe-tab.active:hover{background:var(--gh-pill)}
+.cf-chip:not(.ok):not(.fail):not(.run),.fe-badge:not(.ok),.fe-pill:not(.prod):not(.prev){background:var(--gh-pill);border-color:transparent;box-shadow:var(--gh-sh)}
+.fe-mtabs{border-bottom-color:var(--gh-line)}.fe-mtab.on{background:color-mix(in srgb,var(--gh-paper) 60%,transparent)}
+
+/* Palette de commandes et fenêtres : même verre */
+.fe-palette .fe-loader{background:color-mix(in srgb,var(--gh-paper) 74%,transparent);border:1px solid var(--gh-edge);border-radius:24px;box-shadow:var(--gh-rim),0 30px 80px -20px rgba(0,0,0,.35);-webkit-backdrop-filter:blur(26px) saturate(1.6);backdrop-filter:blur(26px) saturate(1.6)}
+
+@media (prefers-reduced-transparency:reduce){
+  .content-body .app-view :is(.fe-card,.fe-set,.fe-proj,.fe-stat,.cf-card,.cf-flow,.cf-strip,.fe-bar,.fe-tabs,.ev-tabs,.fe-empty,.fe-log-list,.fe-log-toolbar,.fe-deploy-job,.fe-deploy-metric,.fe-log-stat,.fe-deploy-hero){background:var(--gh-paper);-webkit-backdrop-filter:none;backdrop-filter:none}
+}
+@media (max-width:800px){.content-body .app-view>h1{font-size:1.7rem}.content-body .app-view :is(.fe-card,.fe-set,.cf-card,.cf-flow){border-radius:20px}}
