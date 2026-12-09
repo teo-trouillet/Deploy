@@ -13,7 +13,12 @@ body{background:transparent;color:var(--gh-txt)}
 body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:var(--gh-deco) center/cover no-repeat}
 .nav,.nav .title,.nav-footer,.content,.content-header,.right-rail{background:transparent}
 body .content-body,body.nav-collapsed .content-body,body .content-body:has(.fe-logs){background-color:transparent;background-image:none;border:0;border-radius:0}
-.content{grid-template-rows:68px minmax(0,1fr)}
+/* En-tête transparent ; hauteur 82 px = 20 px de vide + recherche 42 px + 20 px de vide (même espace au-dessus et en dessous) */
+.content{grid-template-rows:82px minmax(0,1fr)}
+.content,.content-header{background:transparent!important;border:0;box-shadow:none}
+/* Visible pour que l'ombre de la recherche ne soit plus coupée ; replié (overflow caché) seulement pendant l'animation d'arrivée */
+.content-header{overflow:visible}
+body.loading-screen .content-header,body.header-hidden .content-header{overflow:hidden}
 
 /* ===== En-tête : recherche en pilule, avatar à droite ===== */
 .content-header>span{color:var(--gh-mut);font-size:.74rem}
