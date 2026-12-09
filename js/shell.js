@@ -14,7 +14,7 @@ window.setTimeout(() => {
 }, seenIntro ? 0 : 1200);
 
 window.lucide?.createIcons();
-window.setTimeout(() => showPage(fromHash() || "Projets"), seenIntro ? 0 : 1300);
+window.setTimeout(() => showPage(fromHash() || "Accueil"), seenIntro ? 0 : 1300);
 
 function setCollapsed(collapsed) {
     document.body.classList.toggle("nav-collapsed", collapsed);
@@ -127,6 +127,7 @@ const contentTitle = document.getElementById("content-title");
 const contentBody = document.querySelector(".content-body");
 
 const pageDescriptions = {
+    "Accueil": "Déploiements récents et accès rapide à vos projets.",
     "Publications": "Publiez et retrouvez les versions de votre site.",
     "Tags": "Associez un tag à un commit pour identifier une version.",
     "Changelog": "Liste des modifications entre deux versions.",
@@ -172,9 +173,7 @@ function renderPage(label) {
     contentBody.replaceChildren();
 
     if (label === "Accueil") {
-        const greeting = document.createElement("span");
-        greeting.textContent = "Bonjour" + (window.DP?.S.user ? " " + window.DP.S.user.login : "");
-        contentBody.appendChild(greeting);
+        contentBody.appendChild(window.DP?.home ? window.DP.home() : Object.assign(document.createElement("span"), { textContent: "Bonjour" }));
         return;
     }
 
