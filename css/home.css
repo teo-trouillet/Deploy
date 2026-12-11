@@ -1,6 +1,5 @@
 .content:has(.home-view) {
   --home-feed-width: 560px;
-  --home-feed-inset: clamp(20px, 5.4%, 70px);
 }
 
 .content-body .app-view.home-view {
@@ -19,32 +18,37 @@
 }
 
 @media (min-width: 1160px) {
+  .content:has(.home-view) {
+    --home-edge: 24px;
+    --home-column-gap: 32px;
+    --home-side-min: 160px;
+    --home-side-space: calc(2 * (var(--home-edge) + var(--home-column-gap) + var(--home-side-min)));
+  }
+
   .content:has(.home-view) #content-title {
     display: none;
   }
 
   .content:has(.home-view) .content-header #searchbar {
-    left: calc(var(--home-feed-inset) + var(--border-width));
-    transform: none;
-    width: var(--home-feed-width);
+    width: min(var(--home-feed-width), calc(100% - var(--home-side-space)));
     height: 42px;
     border-radius: 999px;
   }
 
   .content-body .app-view.home-view {
-    padding: 68px 24px 72px var(--home-feed-inset);
+    padding: 68px var(--home-edge) 72px;
   }
 
   .home-layout {
-    grid-template-areas: "hero quick" "feed quick";
-    grid-template-columns: var(--home-feed-width) minmax(190px, 1fr);
-    gap: 32px;
+    grid-template-areas: ". hero quick" ". feed quick";
+    grid-template-columns: minmax(var(--home-side-min), 1fr) minmax(0, var(--home-feed-width)) minmax(var(--home-side-min), 1fr);
+    gap: 32px var(--home-column-gap);
     max-width: none;
   }
 
   .home-layout .home-quick {
     justify-self: end;
-    width: 190px;
+    width: min(100%, 190px);
     padding-top: 5px;
   }
 }
