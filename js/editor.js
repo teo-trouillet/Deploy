@@ -80,6 +80,8 @@ function fileData(file) {
 }
 
 const nameInput = (label, placeholder) => h("input", { class: "fe-input", "aria-label": label, placeholder });
+const iconBtn = (label, icon, fn, cls = "") => h("button", { type: "button", class: "ed-icon-btn " + cls, title: label, "aria-label": label, onclick: fn }, ic(icon));
+const fmtTime = (ms) => ms >= 1000 ? (ms / 1000).toFixed(1) + "s" : ms.toFixed(1) + "ms";
 
 VIEWS["Éditeur"] = async (root) => {
   const route = window.DeployEditorRoute;
@@ -165,15 +167,14 @@ VIEWS["Éditeur"] = async (root) => {
   const stage = h("div", { class: "ed-preview-stage" }, frame, publishedFrame);
   const previewNote = h("p", { class: "ed-preview-note fe-meta", role: "status" });
   const importFile = h("input", { type: "file", tabindex: "-1", hidden: true });
-  const find = btn("Rechercher", "search", () => code.execCommand("findPersistent"));
-  const rename = btn("Renommer", "pencil", () => changePath(true));
-  const remove = btn("Supprimer", "trash-2", deleteFile);
+  const find = iconBtn("Rechercher dans le fichier", "search", () => code.execCommand("findPersistent"));
+  const rename = iconBtn("Renommer", "pencil", () => changePath(true));
+  const remove = iconBtn("Supprimer", "trash-2", deleteFile);
   const discard = btn("Abandonner le brouillon", null, discardDraft);
   const save = btn("Enregistrer", "save", saveDraft);
   const publish = btn("Publier", "rocket", publishDraft, "primary");
-  const newFile = btn("Nouveau", "file-plus", () => changePath(false));
-  newFile.setAttribute("aria-label", "Nouveau fichier");
-  const upload = btn("Importer", "upload", () => importFile.click());
+  const newFile = iconBtn("Nouveau fichier", "file-plus", () => changePath(false));
+  const upload = iconBtn("Importer un fichier", "upload", () => importFile.click());
   const selector = nameInput("Sélecteur CSS", "Sélecteur CSS, ex. .hero h1");
   const text = nameInput("Nouveau texte", "Nouveau texte");
   const style = nameInput("Style CSS", "Style CSS, ex. color: #155eef");
@@ -210,49 +211,63 @@ VIEWS["Éditeur"] = async (root) => {
       h("span", { class: "ed-branch fe-meta" }, ic("git-branch"), branch),
       h("div", { class: "ed-publish-actions" }, message, previewToggle, discard, save, publish), status), panes);
 
-  const flowStatus = h("p", { class: "ed-flow-status", role: "status" });
+  /* ---------- Interface « IDE » : barre, menus, rail, panneau d'outils, canevas de nœuds ---------- */
+  const flowStatus = h("span", { class: "ed-flow-status", role: "status" });
+  const flowTime = h("span", { class: "ed-flow-time" });
+  const flowToast = h("div", { class: "ed-toast" }, flowStatus, flowTime);
   const fileCount = h("span");
   const changeCount = h("span");
   const pageName = h("span");
-  const flowSave = btn("Enregistrer", "save", saveDraft);
-  const flowPublish = btn("Publier", "arrow-up-right", publishDraft, "primary");
-  const flowPreview = btn("Ouvrir l’aperçu", "panels-top-left", () => {
+  const barChanges = h("span", { class: "ed-bar-changes" });
+  const publishTime = h("span", { class: "ed-node-time" });
+
+  const play = (label, fn) => h("button", { type: "button", class: "ed-node-run", title: label, "aria-label": label, onclick: fn }, ic("play"));
+  const flowSave = play("Enregistrer le brouillon", saveDraft);
+  const flowPublish = play("Publier", publishDraft);
+  const flowPreview = play("Ouvrir l’aperçu", () => {
     showWorkspace(true);
     if (previewPanel.hidden) previewToggle.click();
     previewPanel.scrollIntoView({ block: "nearest" });
     if (!choices.hidden) choices.focus({ preventScroll: true });
     else mode.focus({ preventScroll: true });
   });
-  const flowFiles = btn("Ouvrir les fichiers", "folder-tree", () => {
+  const flowFiles = play("Ouvrir les fichiers", () => {
     showWorkspace(true);
     filter.focus();
   });
   const viewFlow = h("button", { type: "button", "aria-pressed": "true", onclick: () => showWorkspace(false) }, "Flux");
   const viewCode = h("button", { type: "button", "aria-pressed": "false", onclick: () => showWorkspace(true) }, "Code");
   const zoom = h("select", { "aria-label": "Zoom du canevas" },
-    [75, 100, 125].map((level) => h("option", { value: level, selected: level === 100 }, level + " %")));
+    [75, 100, 125].map((level) => h("option", { value: level, selected: level === 100 }, level + "%")));
   const flowMessage = nameInput("Message de publication", "Message du commit");
   flowMessage.addEventListener("input", () => { message.value = flowMessage.value; });
   message.addEventListener("input", () => { flowMessage.value = message.value; });
 
-  function node(id, icon, name, description, label, detail, action, ports, output) {
-    return h("article", { class: "ed-node ed-node-" + id },
-      h("header", {}, h("h3", {}, ic(icon), name), h("p", {}, description)),
-      h("div", { class: "ed-node-body" }, h("span", { class: "ed-node-label" }, label),
-        h("div", { class: "ed-node-value" }, detail)),
-      h("div", { class: "ed-node-actions" }, action),
-      output && h("footer", {}, output),
-      ports.map((port) => h("span", { class: "ed-node-port ed-port-" + port, "aria-hidden": "true" })));
-  }
+  /* ----- Nœuds (même anatomie que la maquette : en-tête, champs avec pastille, ligne de sortie) ----- */
+  const port = (name) => h("span", { class: "ed-node-port ed-port-" + name, "aria-hidden": "true" });
+  const info = (tip) => h("span", { class: "ed-info", title: tip }, ic("info"));
+  const field = (content, extra) => h("div", { class: "ed-field" }, h("span", {}, content), extra);
+  const locked = (content) => h("div", { class: "ed-field locked" }, h("span", {}, content), ic("lock"));
+  const row = (label, tip, content, ports = [], required = false) => h("div", { class: "ed-row" },
+    h("span", { class: "ed-node-label" }, label, required && h("b", { class: "ed-req" }, "*"), info(tip)), content, ports.map(port));
+  const node = (id, icon, name, description, rows, output, outPorts, tools) => h("article", { class: "ed-node ed-node-" + id },
+    h("header", {}, h("h3", {}, ic(icon), h("span", { class: "ed-node-title" }, name), h("span", { class: "ed-node-tools" }, tools)), h("p", {}, description)),
+    h("div", { class: "ed-node-rows" }, rows),
+    h("footer", {}, h("span", {}, output), ic("list"), outPorts.map(port)));
 
   const sourceNode = node("files", "folder-tree", "Fichiers", "Consultez et modifiez le contenu du dépôt.",
-    "Dépôt", fileCount, flowFiles, ["out"], "Fichiers source");
+    [row("Dépôt", "Fichiers du dépôt GitHub", field(fileCount))], "Fichiers source", ["out"], [flowFiles]);
   const draftNode = node("draft", "layers", "Brouillon", "Conservez vos modifications dans cet onglet.",
-    "Modifications", changeCount, flowSave, ["out"], "Brouillon local");
+    [row("Modifications", "Changements non publiés", field(changeCount))], "Brouillon local", ["out"], [flowSave]);
   const previewNode = node("preview", "panels-top-left", "Aperçu", "Vérifiez le rendu des changements.",
-    "Page active", pageName, flowPreview, ["in", "in-draft", "out"], "Rendu du site");
+    [row("Page active", "Page HTML affichée", field(pageName, ic("chevron-down")), ["model"], true),
+      row("Fichiers", "Reçoit les fichiers du dépôt", locked("Réception des fichiers"), ["in"]),
+      row("Brouillon", "Reçoit le brouillon", locked("Réception du brouillon"), ["in-draft"])],
+    ["Rendu du site", ic("chevron-down")], ["out"], [flowPreview]);
   const publishNode = node("publish", "git-pull-request-arrow", "Publication", "Créez un commit et lancez le déploiement.",
-    "Branche cible", branch, [flowMessage, flowPublish], ["in"], "");
+    [row("Branche cible", "Branche qui reçoit le commit", locked(branch), ["in"], true),
+      row("Message du commit", "Message du commit", flowMessage)],
+    "Déploiement", ["out"], [publishTime, flowPublish]);
 
   const graph = h("div", { class: "ed-flow-graph" }, sourceNode, draftNode, previewNode, publishNode);
   const svgNS = "http://www.w3.org/2000/svg";
@@ -264,11 +279,14 @@ VIEWS["Éditeur"] = async (root) => {
   wires.append(...pathsSvg);
   graph.prepend(wires);
 
+  /* ----- Outils : panneau latéral et rail ----- */
   const openDraft = () => {
+    showWorkspace(false);
     draftNode.scrollIntoView({ block: "nearest", inline: "nearest" });
     if (!flowSave.disabled) flowSave.focus({ preventScroll: true });
   };
   const openPublish = () => {
+    showWorkspace(false);
     publishNode.scrollIntoView({ block: "nearest", inline: "nearest" });
     flowMessage.focus({ preventScroll: true });
   };
@@ -279,42 +297,133 @@ VIEWS["Éditeur"] = async (root) => {
     ["Publication", "git-pull-request-arrow", openPublish]
   ];
   const toolButtons = tools.map(([label, icon, action]) => btn(label, icon, action, "ed-flow-link"));
-  const filterTools = nameInput("Filtrer les outils", "Filtrer les outils…");
+  if (publishedUrl) toolButtons.push(h("a", { class: "fe-btn ed-flow-link", href: publishedUrl, target: "_blank", rel: "noopener" }, ic("external-link"), "Site publié"));
+  const toolNames = [...tools.map((t) => t[0]), "Site publié"];
+  const filterTools = nameInput("Filtrer les outils", "Filtrer les outils");
   const noTools = h("p", { class: "ed-flow-empty", hidden: true }, "Aucun outil trouvé.");
   filterTools.addEventListener("input", () => {
     const query = filterTools.value.trim().toLocaleLowerCase("fr");
     toolButtons.forEach((button, index) => {
-      button.hidden = !tools[index][0].toLocaleLowerCase("fr").includes(query);
+      button.hidden = !toolNames[index].toLocaleLowerCase("fr").includes(query);
     });
     noTools.hidden = toolButtons.some((button) => !button.hidden);
   });
-  const rail = h("nav", { class: "ed-flow-rail", "aria-label": "Raccourcis du flux" },
-    tools.map(([label, icon, action]) => h("button", {
-      type: "button", title: label, "aria-label": label, onclick: action, "data-initial": label[0]
-    }, ic(icon))));
-  const flow = h("div", { class: "ed-flow" }, rail,
-    h("aside", { class: "ed-flow-sidebar", "aria-label": "Outils du projet" },
-      h("h2", {}, "Outils du projet"), filterTools,
-      h("div", { class: "ed-flow-links" }, toolButtons, noTools),
-      publishedUrl && h("a", { href: publishedUrl, target: "_blank", rel: "noopener", class: "fe-btn ed-flow-site" }, "Site publié", ic("external-link"))),
-    h("section", { class: "ed-flow-board", "aria-label": "Flux du projet" },
-      h("div", { class: "ed-flow-scroll" }, graph),
-      h("div", { class: "ed-flow-foot" }, flowStatus, zoom)));
 
-  root.append(h("div", { class: "ed-workspace" },
-    h("div", { class: "ed-workbench-bar" },
-      h("a", { class: "ed-workbench-home", href: "./", title: "Retour à Deploy" }, "Deploy"),
-      h("div", { class: "ed-workbench-views", role: "group", "aria-label": "Espace de travail" }, viewFlow, viewCode),
-      projectLabel, h("span", { class: "ed-workbench-branch" }, ic("git-branch"), branch),
-      h("button", { class: "ed-workbench-theme", type: "button", onclick: () => document.getElementById("theme-toggle").click() }, "Thème")),
-    flow, codeWorkspace));
+  const railFlow = iconBtn("Flux", "layout-grid", () => showWorkspace(false));
+  const railCode = iconBtn("Fichiers et code", "folder-tree", () => { showWorkspace(true); filter.focus(); });
+  const rail = h("nav", { class: "ed-rail", "aria-label": "Espace de travail" },
+    railFlow, railCode,
+    iconBtn("Rechercher dans les fichiers", "search", () => { showWorkspace(true); filter.focus(); }),
+    iconBtn("Brouillon", "git-branch", openDraft),
+    iconBtn("Aperçu", "eye", () => flowPreview.click()),
+    iconBtn("Publication", "rocket", openPublish),
+    iconBtn("Changer de thème", "sun-moon", () => document.getElementById("theme-toggle").click(), "ed-rail-end"));
+
+  const sidebar = h("aside", { class: "ed-flow-sidebar", "aria-label": "Outils du projet" },
+    h("div", { class: "ed-side-head" }, h("h2", {}, "Outils du projet"),
+      iconBtn("Nouveau fichier", "square-pen", () => { showWorkspace(true); changePath(false); })),
+    h("div", { class: "ed-search" }, filterTools, h("kbd", { class: "ed-kbd" }, "/")),
+    h("div", { class: "ed-side-body" },
+      h("p", { class: "ed-flow-caption" }, "Outils"),
+      h("div", { class: "ed-flow-links" }, toolButtons, noTools)),
+    h("button", { type: "button", class: "ed-flow-create", onclick: () => { showWorkspace(true); changePath(false); } }, "Nouveau fichier", ic("plus")));
+
+  /* ----- Canevas : fil d'Ariane, nœuds, toast et contrôle de zoom ----- */
+  const crumbs = (cls) => h("div", { class: "ed-crumb " + cls }, h("span", {}, project.name), ic("chevron-right"), h("span", { class: "on" }, ic("git-branch"), branch));
+  const setZoom = (level) => { zoom.value = String(level); zoom.dispatchEvent(new Event("change")); };
+  const lock = h("button", { type: "button", class: "ed-zoom-btn", "aria-label": "Verrouiller le zoom", "aria-pressed": "false", onclick: () => {
+    const on = lock.getAttribute("aria-pressed") !== "true";
+    lock.setAttribute("aria-pressed", String(on));
+    zoom.disabled = on;
+  } }, ic("lock-open"));
+  const help = h("button", { type: "button", class: "ed-zoom-btn", "aria-label": "Raccourcis", title: "Raccourcis", onclick: () =>
+    showStatus("Raccourcis : / filtre les outils · Ctrl+S enregistre le brouillon · Ctrl+H remplace · Ctrl+/ commente.") }, ic("circle-help"));
+  const zoomBox = h("div", { class: "ed-zoom" }, lock, h("label", { class: "ed-zoom-select" }, zoom, ic("chevron-up")), help);
+  const flow = h("div", { class: "ed-flow" }, sidebar,
+    h("section", { class: "ed-flow-board", "aria-label": "Flux du projet" }, crumbs("ed-crumb-top"),
+      h("div", { class: "ed-flow-scroll" }, graph),
+      h("div", { class: "ed-flow-foot" }, flowToast, zoomBox)));
+
+  /* ----- Barre du haut : logo · Flux | Code · projet · menus · panneaux ----- */
+  let openMenu = null;
+  function closeMenus() {
+    openMenu?.classList.remove("open");
+    openMenu?.firstChild?.setAttribute("aria-expanded", "false");
+    openMenu = null;
+  }
+  const away = () => { if (root.isConnected) closeMenus(); else document.removeEventListener("click", away); };
+  document.addEventListener("click", away);
+  root.addEventListener("keydown", (event) => { if (event.key === "Escape") closeMenus(); });
+  function menu(label, items) {
+    const trigger = h("button", { type: "button", class: "ed-menu-btn", "aria-haspopup": "menu", "aria-expanded": "false" }, label);
+    const pop = h("div", { class: "ed-pop", role: "menu" }, items.map((item) => item === "-" ? h("hr") :
+      h("button", { type: "button", role: "menuitem", onclick: () => { closeMenus(); item[1](); } }, h("span", {}, item[0]), item[2] && h("kbd", {}, item[2]))));
+    const wrap = h("div", { class: "ed-menu-item" }, trigger, pop);
+    const toggle = () => {
+      const was = openMenu === wrap;
+      closeMenus();
+      if (was) return;
+      wrap.classList.add("open");
+      trigger.setAttribute("aria-expanded", "true");
+      openMenu = wrap;
+    };
+    trigger.addEventListener("click", (event) => { event.stopPropagation(); toggle(); });
+    trigger.addEventListener("mouseenter", () => { if (openMenu && openMenu !== wrap) toggle(); });
+    return wrap;
+  }
+  const inCode = (fn) => () => { showWorkspace(true); code.focus(); fn(); };
+  const gh_ = (path) => () => window.open("https://github.com/" + repo + path, "_blank", "noopener");
+  const toggleSide = () => { workspace.classList.toggle("ed-no-side"); requestAnimationFrame(() => code.refresh()); };
+  const toggleStatus = () => workspace.classList.toggle("ed-no-status");
+  const togglePreview = () => { showWorkspace(true); previewToggle.click(); };
+  const themeClick = () => document.getElementById("theme-toggle").click();
+
+  const menus = h("nav", { class: "ed-menu", "aria-label": "Menus" },
+    menu("Fichier", [["Nouveau fichier", () => { showWorkspace(true); changePath(false); }], ["Importer un fichier…", () => importFile.click()], "-",
+      ["Enregistrer le brouillon", saveDraft, "Ctrl S"], "-", ["Renommer", () => { showWorkspace(true); changePath(true); }], ["Supprimer", deleteFile],
+      ["Fermer l’onglet", () => selected && closeTab(selected)], "-", ["Retour à Deploy", () => { location.href = "./"; }]]),
+    menu("Édition", [["Annuler", inCode(() => code.undo()), "Ctrl Z"], ["Rétablir", inCode(() => code.redo()), "Ctrl Y"], "-",
+      ["Rechercher", inCode(() => code.execCommand("findPersistent")), "Ctrl F"], ["Remplacer", inCode(() => code.execCommand("replace")), "Ctrl H"], "-",
+      ["Abandonner le brouillon", discardDraft]]),
+    menu("Sélection", [["Tout sélectionner", inCode(() => code.execCommand("selectAll")), "Ctrl A"], ["Commenter / décommenter", inCode(() => code.execCommand("toggleComment")), "Ctrl /"], "-",
+      ["Augmenter l’indentation", inCode(() => code.execCommand("indentMore"))], ["Réduire l’indentation", inCode(() => code.execCommand("indentLess"))]]),
+    menu("Affichage", [["Vue Flux", () => showWorkspace(false)], ["Vue Code", () => showWorkspace(true)], "-",
+      ["Panneau latéral", toggleSide], ["Aperçu", togglePreview], ["Barre d’état", toggleStatus], "-",
+      ["Zoom 75 %", () => setZoom(75)], ["Zoom 100 %", () => setZoom(100)], ["Zoom 125 %", () => setZoom(125)], "-", ["Changer de thème", themeClick]]),
+    menu("Aller à", tools.map(([label, , action]) => [label, action])),
+    menu("Exécuter", [["Publier (commit et déploiement)", publishDraft], ["Ouvrir l’aperçu", () => flowPreview.click()]]),
+    menu("Git", [["Enregistrer le brouillon", saveDraft, "Ctrl S"], ["Publier", publishDraft], ["Abandonner le brouillon", discardDraft], "-",
+      ["Ouvrir le dépôt sur GitHub", gh_("")], ["Historique des commits", gh_("/commits/" + encPath(branch))]]),
+    menu("Développeur", [["Actions GitHub", gh_("/actions")], ["Paramètres du dépôt", gh_("/settings")],
+      ...(publishedUrl ? [["Site publié", () => window.open(publishedUrl, "_blank", "noopener")]] : [])]),
+    menu("Aide", [["Raccourcis clavier", () => showStatus("Raccourcis : / filtre les outils · Ctrl+S enregistre le brouillon · Ctrl+H remplace · Ctrl+/ commente.")]]));
+
+  const home = h("a", { class: "ed-workbench-home", href: "./", title: "Retour à Deploy", "aria-label": "Retour à Deploy" });
+  home.innerHTML = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 6l9 16H7z" fill="currentColor"/></svg>';
+  const bar = h("div", { class: "ed-workbench-bar" }, home,
+    h("div", { class: "ed-workbench-views", role: "group", "aria-label": "Espace de travail" }, viewFlow, viewCode),
+    h("a", { class: "ed-project", href: "./#projets", title: "Changer de projet" }, h("span", {}, project.name), ic("chevron-down")),
+    menus,
+    h("div", { class: "ed-bar-icons" },
+      iconBtn("Panneau latéral", "panel-left", toggleSide, "ed-bar-ico"),
+      iconBtn("Barre d’état", "panel-bottom", toggleStatus, "ed-bar-ico"),
+      iconBtn("Aperçu", "panel-right", togglePreview, "ed-bar-ico"),
+      h("span", { class: "ed-bar-sep", "aria-hidden": "true" }),
+      iconBtn("Changer de thème", "sun-moon", themeClick, "ed-bar-ico")));
+
+  const statusBar = h("footer", { class: "ed-statusbar" }, crumbs("ed-crumb-bottom"), h("span", { class: "ed-sp" }), barChanges);
+  const workspace = h("div", { class: "ed-workspace" }, bar, h("div", { class: "ed-body" }, rail, flow, codeWorkspace), statusBar);
+  root.append(workspace);
   showWorkspace(false);
 
   function showWorkspace(editing) {
     codeWorkspace.hidden = !editing;
     flow.hidden = editing;
-    viewFlow.setAttribute("aria-pressed", String(!editing));
-    viewCode.setAttribute("aria-pressed", String(editing));
+    for (const [button, on] of [[viewFlow, !editing], [viewCode, editing], [railFlow, !editing], [railCode, editing]]) {
+      button.setAttribute("aria-pressed", String(on));
+    }
+    workspace.classList.toggle("ed-mode-code", editing);
+    closeMenus();
     if (editing) requestAnimationFrame(() => { code.refresh(); fitPreview(); });
   }
 
@@ -381,8 +490,10 @@ VIEWS["Éditeur"] = async (root) => {
     return blobCache.get(file.sha);
   }
 
-  function showStatus(text) {
+  function showStatus(text, ok = false) {
     status.textContent = flowStatus.textContent = text;
+    flowTime.textContent = "";
+    flowToast.classList.toggle("ok", ok);
   }
 
   function refreshControls() {
@@ -390,6 +501,7 @@ VIEWS["Éditeur"] = async (root) => {
     save.disabled = flowSave.disabled = busy || !state.changes.size;
     flowMessage.disabled = flowPublish.disabled = busy;
     changeCount.textContent = state.changes.size ? `${state.changes.size} fichier(s) modifié(s)` : "Aucune modification";
+    barChanges.textContent = changeCount.textContent;
     discard.disabled = busy || !state.changes.size;
     rename.disabled = remove.disabled = busy || !selected || !entry(selected);
     code.setOption("readOnly", busy);
@@ -631,7 +743,7 @@ VIEWS["Éditeur"] = async (root) => {
     if (busy || !state.changes.size) return;
     try {
       writeDraft(key, state);
-      showStatus("Brouillon enregistré dans cet onglet.");
+      showStatus("Brouillon enregistré dans cet onglet.", true);
     } catch { showStatus("Stockage de l’onglet plein ou indisponible. Le brouillon reste en mémoire."); }
   }
 
@@ -648,6 +760,7 @@ VIEWS["Éditeur"] = async (root) => {
     const count = state.changes.size;
     const question = count ? `Publier ${count} fichier(s) sur ${repo}, branche ${branch} ?` : `Relancer le déploiement de ${repo} ?`;
     if (!confirm(question)) return;
+    const t0 = performance.now();
     busy = true;
     refreshControls();
     let committed = false;
@@ -685,7 +798,8 @@ VIEWS["Éditeur"] = async (root) => {
       }
       showStatus("Lancement du déploiement…");
       await deploy(repo, branch);
-      showStatus(count ? "Commit publié. Déploiement lancé." : "Déploiement lancé.");
+      showStatus(count ? "Commit publié. Déploiement lancé." : "Déploiement lancé.", true);
+      flowTime.textContent = publishTime.textContent = fmtTime(performance.now() - t0);
     } catch (error) {
       showStatus((committed ? "Commit publié. Déploiement manuel impossible : " : "") + error.message);
     } finally {
@@ -735,6 +849,10 @@ VIEWS["Éditeur"] = async (root) => {
   size.addEventListener("change", fitPreview);
   mode.addEventListener("change", queuePreview);
   root.addEventListener("keydown", (event) => {
+    if (event.key === "/" && !event.ctrlKey && !event.metaKey && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) {
+      event.preventDefault();
+      (flow.hidden ? filter : filterTools).focus();
+    }
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
       event.preventDefault();
       saveDraft();
