@@ -14,7 +14,7 @@ window.setTimeout(() => {
 }, seenIntro ? 0 : 1200);
 
 window.lucide?.createIcons();
-window.setTimeout(() => showPage(fromHash() || "Projets"), seenIntro ? 0 : 1300);
+window.setTimeout(() => showPage(fromHash() || "Accueil"), seenIntro ? 0 : 1300);
 
 function setCollapsed(collapsed) {
     document.body.classList.toggle("nav-collapsed", collapsed);
@@ -171,24 +171,18 @@ function renderPage(label) {
 
     contentBody.replaceChildren();
 
-    if (label === "Accueil") {
-        const greeting = document.createElement("span");
-        greeting.textContent = "Bonjour" + (window.DP?.S.user ? " " + window.DP.S.user.login : "");
-        contentBody.appendChild(greeting);
-        return;
-    }
-
     const page = document.createElement("section");
     page.className = "page-view app-view";
 
     const heading = document.createElement("h1");
     heading.textContent = label;
 
-    const description = document.createElement("p");
-    description.textContent = pageDescriptions[label]
-        || `Section ${label}.`;
-
-    page.append(heading, description);
+    page.append(heading);
+    if (label !== "Accueil") {
+        const description = document.createElement("p");
+        description.textContent = pageDescriptions[label] || `Section ${label}.`;
+        page.append(description);
+    }
     contentBody.appendChild(page);
     if (window.Deploy) window.Deploy.render(label, page);
 }

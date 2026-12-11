@@ -147,6 +147,8 @@ const syncSwitcher = () => {
 function setProject(repo, label = "Aperçu") { SET("fe_repo", repo); syncSwitcher(); go(label); }
 async function projBar(box, label) {
   const repo = cur(), m = await getMeta(repo);
+  if (!box.isConnected || cur() !== repo) return;
+  window.DP.rememberProject?.(m.full_name);
   document.getElementById("content-title").textContent = `/ ${m.name} / ${label}`;
   box.append(h("div", { class: "fe-head" }, h("div", { class: "fe-main" }, h("b", { class: "fe-title" }, m.name), h("span", { class: "fe-meta" }, `${m.owner.login} · ${m.private ? "privé" : "public"} · ${m.default_branch}`)),
     btn("Déployer", "rocket", () => act(async () => { await deploy(repo, m.default_branch); go("Déploiements"); }), "primary"),
