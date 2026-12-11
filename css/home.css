@@ -1,0 +1,116 @@
+.home-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(240px, 310px);
+  align-items: start;
+  gap: clamp(24px, 5vw, 72px);
+  margin-top: 32px;
+}
+
+.home-layout h2 {
+  margin: 0 0 16px;
+  font-size: 1.05rem;
+  font-weight: 650;
+}
+
+.home-changes,
+.home-quick ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-change {
+  padding: 20px 0;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.home-change time {
+  color: var(--cf-mut);
+  font-size: .78rem;
+}
+
+.home-change h3 {
+  margin: 7px 0 0;
+  font-size: 1rem;
+}
+
+.home-change a {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.home-change a:hover {
+  text-decoration: underline;
+}
+
+.home-change p {
+  margin: 8px 0 0;
+  color: var(--cf-mut);
+  white-space: pre-wrap;
+  line-height: 1.6;
+  font-size: .88rem;
+}
+
+.home-pagination p:empty {
+  display: none;
+}
+
+.home-pagination .fe-btn[hidden] {
+  display: none;
+}
+
+.home-quick-card {
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-l);
+  background: var(--surface);
+}
+
+.home-quick h3 {
+  margin: 0 0 10px;
+  font-size: .85rem;
+}
+
+.home-quick-card > .fe-btn {
+  margin-top: 12px;
+}
+
+.home-project {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) 14px;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 6px;
+  border: 0;
+  border-radius: var(--r-s);
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.home-project:hover {
+  background: var(--soft);
+}
+
+.home-project svg {
+  width: 100%;
+  height: auto;
+}
+
+.home-project span {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 760px) {
+  .home-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 26px;
+  }
+
+  .home-quick {
+    grid-row: 1;
+  }
+}

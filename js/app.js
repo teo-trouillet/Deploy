@@ -437,6 +437,8 @@ function onboarding() {
 
 async function render(target) {
   clearTimeout(S.timer);
+  S.cleanup?.();
+  S.cleanup = null;
   S.cur = target;
   const { label, root } = target;
   [...root.querySelectorAll(":scope > :not(h1):not(.fe-desc)")].forEach((n) => n.remove());
@@ -446,7 +448,7 @@ async function render(target) {
   root.append(box);
   const sk = h("div", { class: "fe-skel", "aria-hidden": "true" }, h("i"), h("i"), h("i")); box.append(sk);
   try {
-    if (label !== "Git" && !LS("fe_token") && !S.proxy && !["Sécurité"].includes(label))
+    if (!["Accueil", "Git", "Sécurité"].includes(label) && !LS("fe_token") && !S.proxy)
       box.append(onboarding());
     else if (PROJ.includes(label) && !cur()) box.append(h("div", { class: "fe-card" }, "Aucun projet sélectionné.", btn("Sélectionner un projet", "folder-git-2", () => document.getElementById("project-switcher").click(), "primary")));
     else { if (PROJ.includes(label) && window.DP.projBar) await window.DP.projBar(box, label); await fn(box); }
@@ -471,7 +473,9 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "/" && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); document.getElementById("searchbar").click(); }
 });
 // Backend optionnel : si /api/me répond, le token reste côté serveur (OAuth) ; sinon mode « token local ».z
-const localLogin = () => LS("fe_token") && gh("/user").then(setProfile).catch(() => {});
+const localLogin = () => LS("fe_token") && gh("/user").then(setProfile).then(() => {
+  if (S.cur?.label === "Accueil") return render(S.cur);
+}).catch(() => {});
 (location.hostname.endsWith(".github.io") || location.protocol === "file:" ? Promise.reject() : fetch("/api/me")).then((r) => r.json().then((d) => {
   S.backend = !!d.backend; S.oauth = !!d.oauth;
   if (r.ok) { S.proxy = true; return gh("/user").then(setProfile).then(() => S.cur && render(S.cur)); }
