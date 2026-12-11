@@ -235,45 +235,67 @@ VIEWS["Éditeur"] = async (root) => {
   flowMessage.addEventListener("input", () => { message.value = flowMessage.value; });
   message.addEventListener("input", () => { flowMessage.value = message.value; });
 
-  function node(id, icon, name, detail, action, port) {
+  function node(id, icon, name, description, label, detail, action, ports, output) {
     return h("article", { class: "ed-node ed-node-" + id },
-      h("h3", {}, ic(icon), name), detail, h("div", { class: "ed-node-actions" }, action),
-      ["in", "out"].map((direction) => port.includes(direction) && h("span", {
-        class: "ed-node-port ed-port-" + direction, "aria-hidden": "true"
-      })));
+      h("header", {}, h("h3", {}, ic(icon), name), h("p", {}, description)),
+      h("div", { class: "ed-node-body" }, h("span", { class: "ed-node-label" }, label),
+        h("div", { class: "ed-node-value" }, detail)),
+      h("div", { class: "ed-node-actions" }, action),
+      output && h("footer", {}, output),
+      ports.map((port) => h("span", { class: "ed-node-port ed-port-" + port, "aria-hidden": "true" })));
   }
 
-  const sourceNode = node("files", "folder-tree", "Fichiers", fileCount, flowFiles, ["out"]);
-  const draftNode = node("draft", "layers", "Brouillon", changeCount, flowSave, ["out"]);
-  const previewNode = node("preview", "panels-top-left", "Aperçu", pageName, flowPreview, ["in", "out"]);
-  const publishNode = node("publish", "git-pull-request-arrow", "Publication",
-    h("span", {}, branch), [flowMessage, flowPublish], ["in"]);
+  const sourceNode = node("files", "folder-tree", "Fichiers", "Consultez et modifiez le contenu du dépôt.",
+    "Dépôt", fileCount, flowFiles, ["out"], "Fichiers source");
+  const draftNode = node("draft", "layers", "Brouillon", "Conservez vos modifications dans cet onglet.",
+    "Modifications", changeCount, flowSave, ["out"], "Brouillon local");
+  const previewNode = node("preview", "panels-top-left", "Aperçu", "Vérifiez le rendu des changements.",
+    "Page active", pageName, flowPreview, ["in", "in-draft", "out"], "Rendu du site");
+  const publishNode = node("publish", "git-pull-request-arrow", "Publication", "Créez un commit et lancez le déploiement.",
+    "Branche cible", branch, [flowMessage, flowPublish], ["in"], "");
 
   const graph = h("div", { class: "ed-flow-graph" }, sourceNode, draftNode, previewNode, publishNode);
   const svgNS = "http://www.w3.org/2000/svg";
   const wires = document.createElementNS(svgNS, "svg");
   wires.setAttribute("class", "ed-flow-wires");
   wires.setAttribute("aria-hidden", "true");
-  const routes = [[sourceNode, previewNode], [draftNode, previewNode], [previewNode, publishNode]];
+  const routes = [[sourceNode, previewNode, "in"], [draftNode, previewNode, "in-draft"], [previewNode, publishNode, "in"]];
   const pathsSvg = routes.map(() => document.createElementNS(svgNS, "path"));
   wires.append(...pathsSvg);
   graph.prepend(wires);
 
-  const sideAction = (label, icon, action) => btn(label, icon, () => action.click(), "ed-flow-link");
-  const flow = h("div", { class: "ed-flow" },
+  const openDraft = () => {
+    draftNode.scrollIntoView({ block: "nearest", inline: "nearest" });
+    if (!flowSave.disabled) flowSave.focus({ preventScroll: true });
+  };
+  const openPublish = () => {
+    publishNode.scrollIntoView({ block: "nearest", inline: "nearest" });
+    flowMessage.focus({ preventScroll: true });
+  };
+  const tools = [
+    ["Fichiers", "folder-tree", () => flowFiles.click()],
+    ["Brouillon", "layers", openDraft],
+    ["Aperçu", "panels-top-left", () => flowPreview.click()],
+    ["Publication", "git-pull-request-arrow", openPublish]
+  ];
+  const toolButtons = tools.map(([label, icon, action]) => btn(label, icon, action, "ed-flow-link"));
+  const filterTools = nameInput("Filtrer les outils", "Filtrer les outils…");
+  const noTools = h("p", { class: "ed-flow-empty", hidden: true }, "Aucun outil trouvé.");
+  filterTools.addEventListener("input", () => {
+    const query = filterTools.value.trim().toLocaleLowerCase("fr");
+    toolButtons.forEach((button, index) => {
+      button.hidden = !tools[index][0].toLocaleLowerCase("fr").includes(query);
+    });
+    noTools.hidden = toolButtons.some((button) => !button.hidden);
+  });
+  const rail = h("nav", { class: "ed-flow-rail", "aria-label": "Raccourcis du flux" },
+    tools.map(([label, icon, action]) => h("button", {
+      type: "button", title: label, "aria-label": label, onclick: action, "data-initial": label[0]
+    }, ic(icon))));
+  const flow = h("div", { class: "ed-flow" }, rail,
     h("aside", { class: "ed-flow-sidebar", "aria-label": "Outils du projet" },
-      h("h2", {}, "Projet"), h("span", { class: "ed-flow-repo" }, repo),
-      h("div", { class: "ed-flow-links" },
-        sideAction("Fichiers", "folder-tree", flowFiles),
-        sideAction("Aperçu", "panels-top-left", flowPreview),
-        btn("Brouillon", "layers", () => {
-          draftNode.scrollIntoView({ block: "nearest" });
-          flowSave.focus({ preventScroll: true });
-        }, "ed-flow-link"),
-        btn("Publication", "git-pull-request-arrow", () => {
-          publishNode.scrollIntoView({ block: "nearest" });
-          flowMessage.focus({ preventScroll: true });
-        }, "ed-flow-link")),
+      h("h2", {}, "Outils du projet"), filterTools,
+      h("div", { class: "ed-flow-links" }, toolButtons, noTools),
       publishedUrl && h("a", { href: publishedUrl, target: "_blank", rel: "noopener", class: "fe-btn ed-flow-site" }, "Site publié", ic("external-link"))),
     h("section", { class: "ed-flow-board", "aria-label": "Flux du projet" },
       h("div", { class: "ed-flow-scroll" }, graph),
@@ -281,8 +303,10 @@ VIEWS["Éditeur"] = async (root) => {
 
   root.append(h("div", { class: "ed-workspace" },
     h("div", { class: "ed-workbench-bar" },
+      h("a", { class: "ed-workbench-home", href: "./", title: "Retour à Deploy" }, "Deploy"),
       h("div", { class: "ed-workbench-views", role: "group", "aria-label": "Espace de travail" }, viewFlow, viewCode),
-      projectLabel, h("span", { class: "ed-workbench-branch" }, ic("git-branch"), branch)),
+      projectLabel, h("span", { class: "ed-workbench-branch" }, ic("git-branch"), branch),
+      h("button", { class: "ed-workbench-theme", type: "button", onclick: () => document.getElementById("theme-toggle").click() }, "Thème")),
     flow, codeWorkspace));
   showWorkspace(false);
 
@@ -296,9 +320,9 @@ VIEWS["Éditeur"] = async (root) => {
 
   function drawConnections() {
     const bounds = graph.getBoundingClientRect();
-    for (const [i, [from, to]] of routes.entries()) {
+    for (const [i, [from, to, targetPort]] of routes.entries()) {
       const out = from.querySelector(".ed-port-out").getBoundingClientRect();
-      const input = to.querySelector(".ed-port-in").getBoundingClientRect();
+      const input = to.querySelector(".ed-port-" + targetPort).getBoundingClientRect();
       const scale = Number(zoom.value) / 100;
       const x1 = (out.left + out.width / 2 - bounds.left) / scale;
       const y1 = (out.top + out.height / 2 - bounds.top) / scale;
