@@ -204,11 +204,120 @@ VIEWS["Éditeur"] = async (root) => {
     h("section", { class: "ed-panel ed-source", "aria-label": "Édition du code" },
       tabs, h("div", { class: "ed-panel-head ed-file-tools" }, title, find, rename, remove),
       fileMessage, codePane, visual, codeStatus), previewPanel);
-  root.append(h("div", { class: "ed-workspace" },
+  const projectLabel = h("strong", {}, project.name);
+  const codeWorkspace = h("div", { class: "ed-code-workspace" },
     h("div", { class: "ed-toolbar" },
-      h("span", { class: "ed-branch fe-meta" }, h("strong", {}, project.name), ic("git-branch"), branch),
-      h("div", { class: "ed-publish-actions" }, message, previewToggle, discard, save, publish), status), panes));
+      h("span", { class: "ed-branch fe-meta" }, ic("git-branch"), branch),
+      h("div", { class: "ed-publish-actions" }, message, previewToggle, discard, save, publish), status), panes);
 
+  const flowStatus = h("p", { class: "ed-flow-status", role: "status" });
+  const fileCount = h("span");
+  const changeCount = h("span");
+  const pageName = h("span");
+  const flowSave = btn("Enregistrer", "save", saveDraft);
+  const flowPublish = btn("Publier", "arrow-up-right", publishDraft, "primary");
+  const flowPreview = btn("Ouvrir l’aperçu", "panels-top-left", () => {
+    showWorkspace(true);
+    if (previewPanel.hidden) previewToggle.click();
+    previewPanel.scrollIntoView({ block: "nearest" });
+    if (!choices.hidden) choices.focus({ preventScroll: true });
+    else mode.focus({ preventScroll: true });
+  });
+  const flowFiles = btn("Ouvrir les fichiers", "folder-tree", () => {
+    showWorkspace(true);
+    filter.focus();
+  });
+  const viewFlow = h("button", { type: "button", "aria-pressed": "true", onclick: () => showWorkspace(false) }, "Flux");
+  const viewCode = h("button", { type: "button", "aria-pressed": "false", onclick: () => showWorkspace(true) }, "Code");
+  const zoom = h("select", { "aria-label": "Zoom du canevas" },
+    [75, 100, 125].map((level) => h("option", { value: level, selected: level === 100 }, level + " %")));
+  const flowMessage = nameInput("Message de publication", "Message du commit");
+  flowMessage.addEventListener("input", () => { message.value = flowMessage.value; });
+  message.addEventListener("input", () => { flowMessage.value = message.value; });
+
+  function node(id, icon, name, detail, action, port) {
+    return h("article", { class: "ed-node ed-node-" + id },
+      h("h3", {}, ic(icon), name), detail, h("div", { class: "ed-node-actions" }, action),
+      ["in", "out"].map((direction) => port.includes(direction) && h("span", {
+        class: "ed-node-port ed-port-" + direction, "aria-hidden": "true"
+      })));
+  }
+
+  const sourceNode = node("files", "folder-tree", "Fichiers", fileCount, flowFiles, ["out"]);
+  const draftNode = node("draft", "layers", "Brouillon", changeCount, flowSave, ["out"]);
+  const previewNode = node("preview", "panels-top-left", "Aperçu", pageName, flowPreview, ["in", "out"]);
+  const publishNode = node("publish", "git-pull-request-arrow", "Publication",
+    h("span", {}, branch), [flowMessage, flowPublish], ["in"]);
+
+  const graph = h("div", { class: "ed-flow-graph" }, sourceNode, draftNode, previewNode, publishNode);
+  const svgNS = "http://www.w3.org/2000/svg";
+  const wires = document.createElementNS(svgNS, "svg");
+  wires.setAttribute("class", "ed-flow-wires");
+  wires.setAttribute("aria-hidden", "true");
+  const routes = [[sourceNode, previewNode], [draftNode, previewNode], [previewNode, publishNode]];
+  const pathsSvg = routes.map(() => document.createElementNS(svgNS, "path"));
+  wires.append(...pathsSvg);
+  graph.prepend(wires);
+
+  const sideAction = (label, icon, action) => btn(label, icon, () => action.click(), "ed-flow-link");
+  const flow = h("div", { class: "ed-flow" },
+    h("aside", { class: "ed-flow-sidebar", "aria-label": "Outils du projet" },
+      h("h2", {}, "Projet"), h("span", { class: "ed-flow-repo" }, repo),
+      h("div", { class: "ed-flow-links" },
+        sideAction("Fichiers", "folder-tree", flowFiles),
+        sideAction("Aperçu", "panels-top-left", flowPreview),
+        btn("Brouillon", "layers", () => {
+          draftNode.scrollIntoView({ block: "nearest" });
+          flowSave.focus({ preventScroll: true });
+        }, "ed-flow-link"),
+        btn("Publication", "git-pull-request-arrow", () => {
+          publishNode.scrollIntoView({ block: "nearest" });
+          flowMessage.focus({ preventScroll: true });
+        }, "ed-flow-link")),
+      publishedUrl && h("a", { href: publishedUrl, target: "_blank", rel: "noopener", class: "fe-btn ed-flow-site" }, "Site publié", ic("external-link"))),
+    h("section", { class: "ed-flow-board", "aria-label": "Flux du projet" },
+      h("div", { class: "ed-flow-scroll" }, graph),
+      h("div", { class: "ed-flow-foot" }, flowStatus, zoom)));
+
+  root.append(h("div", { class: "ed-workspace" },
+    h("div", { class: "ed-workbench-bar" },
+      h("div", { class: "ed-workbench-views", role: "group", "aria-label": "Espace de travail" }, viewFlow, viewCode),
+      projectLabel, h("span", { class: "ed-workbench-branch" }, ic("git-branch"), branch)),
+    flow, codeWorkspace));
+  showWorkspace(false);
+
+  function showWorkspace(editing) {
+    codeWorkspace.hidden = !editing;
+    flow.hidden = editing;
+    viewFlow.setAttribute("aria-pressed", String(!editing));
+    viewCode.setAttribute("aria-pressed", String(editing));
+    if (editing) requestAnimationFrame(() => { code.refresh(); fitPreview(); });
+  }
+
+  function drawConnections() {
+    const bounds = graph.getBoundingClientRect();
+    for (const [i, [from, to]] of routes.entries()) {
+      const out = from.querySelector(".ed-port-out").getBoundingClientRect();
+      const input = to.querySelector(".ed-port-in").getBoundingClientRect();
+      const scale = Number(zoom.value) / 100;
+      const x1 = (out.left + out.width / 2 - bounds.left) / scale;
+      const y1 = (out.top + out.height / 2 - bounds.top) / scale;
+      const x2 = (input.left + input.width / 2 - bounds.left) / scale;
+      const y2 = (input.top + input.height / 2 - bounds.top) / scale;
+      const bend = Math.max(12, (x2 - x1) / 2);
+      pathsSvg[i].setAttribute("d", `M ${x1} ${y1} C ${x1 + bend} ${y1}, ${x2 - bend} ${y2}, ${x2} ${y2}`);
+    }
+  }
+
+  zoom.addEventListener("change", () => {
+    graph.style.zoom = Number(zoom.value) / 100;
+    drawConnections();
+  });
+  const graphObserver = new ResizeObserver(() => {
+    if (!root.isConnected) graphObserver.disconnect();
+    else if (!flow.hidden) drawConnections();
+  });
+  [graph, sourceNode, draftNode, previewNode, publishNode].forEach((item) => graphObserver.observe(item));
 
   function fitPreview() {
     const { clientWidth, clientHeight } = stage;
@@ -249,12 +358,14 @@ VIEWS["Éditeur"] = async (root) => {
   }
 
   function showStatus(text) {
-    status.textContent = text;
+    status.textContent = flowStatus.textContent = text;
   }
 
   function refreshControls() {
     for (const control of [publish, newFile, upload, message]) control.disabled = busy;
-    save.disabled = busy || !state.changes.size;
+    save.disabled = flowSave.disabled = busy || !state.changes.size;
+    flowMessage.disabled = flowPublish.disabled = busy;
+    changeCount.textContent = state.changes.size ? `${state.changes.size} fichier(s) modifié(s)` : "Aucune modification";
     discard.disabled = busy || !state.changes.size;
     rename.disabled = remove.disabled = busy || !selected || !entry(selected);
     code.setOption("readOnly", busy);
@@ -264,7 +375,9 @@ VIEWS["Éditeur"] = async (root) => {
 
   function renderFiles() {
     const query = filter.value.trim().toLowerCase();
-    const available = paths().filter((path) => path.toLowerCase().includes(query));
+    const allPaths = paths();
+    fileCount.textContent = allPaths.length === 1 ? "1 fichier" : `${allPaths.length} fichiers`;
+    const available = allPaths.filter((path) => path.toLowerCase().includes(query));
     const folders = new Map([["", list]]);
     list.replaceChildren();
     for (const path of available) {
@@ -325,6 +438,7 @@ VIEWS["Éditeur"] = async (root) => {
       : ["index.html", "docs/index.html", "public/index.html", ...pages].find((path) => pages.includes(path)) || "";
     choices.replaceChildren(...pages.map((path) => h("option", { value: path }, path)));
     choices.value = activePreview;
+    pageName.textContent = activePreview || (publishedUrl ? "Site publié" : "Aucune page HTML");
     choices.hidden = mode.value === "live" || !pages.length;
     size.hidden = !pages.length && !publishedUrl;
     queuePreview();
