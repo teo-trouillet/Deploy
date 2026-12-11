@@ -22,6 +22,41 @@ async function listTree(api, sha) {
   return entries;
 }
 
+const modes = {
+  html: "htmlmixed", htm: "htmlmixed", svg: "xml", xml: "xml",
+  js: "javascript", mjs: "javascript", cjs: "javascript", jsx: "jsx",
+  ts: "text/typescript", tsx: "text/typescript-jsx", json: "application/json",
+  css: "css", scss: "text/x-scss", less: "text/x-less", md: "markdown",
+  py: "python", sh: "shell", bash: "shell", yaml: "yaml", yml: "yaml", sql: "sql"
+};
+
+let codeMirrorReady;
+function loadCodeMirror() {
+  codeMirrorReady ||= Promise.all([
+    loadAsset(h("link", { rel: "stylesheet", href: "css/vendor/codemirror.css" })),
+    loadAsset(h("script", { src: "js/vendor/codemirror.js" }))
+  ]).then(() => window.CodeMirror).catch((error) => {
+    codeMirrorReady = null;
+    throw error;
+  });
+  return codeMirrorReady;
+}
+
+function loadAsset(element) {
+  return new Promise((resolve, reject) => {
+    element.addEventListener("load", resolve, { once: true });
+    element.addEventListener("error", () => {
+      element.remove();
+      reject(new Error("Le moteur d’édition n’a pas pu être chargé."));
+    }, { once: true });
+    document.head.append(element);
+  });
+}
+
+function extension(path) {
+  return (path.split("/").pop().split(".").pop() || "").toLowerCase();
+}
+
 function readDraft(key) {
   try {
     const draft = JSON.parse(sessionStorage.getItem(key));
@@ -78,7 +113,7 @@ VIEWS["Éditeur"] = async (root) => {
   const remoteRef = await gh(ref);
   const base = saved?.changes.size ? saved.head : await gh(`${api}/commits/${remoteRef.object.sha}`);
   const head = { sha: base.sha, tree: { sha: base.tree.sha } };
-  const tree = await listTree(api, head.tree.sha);
+  const [tree, CM] = await Promise.all([listTree(api, head.tree.sha), loadCodeMirror()]);
   if (!root.isConnected || cur() !== repo) return;
 
   const files = new Map(tree.filter((entry) => entry.type !== "tree").map((entry) => [entry.path, entry]));
@@ -94,13 +129,28 @@ VIEWS["Éditeur"] = async (root) => {
   const filter = nameInput("Filtrer les fichiers", "Filtrer les fichiers…");
   const list = h("ul", { class: "ed-files", "aria-label": "Fichiers du projet" });
   const title = h("strong", { class: "ed-path" }, "Sélectionnez un fichier");
-  const code = h("textarea", { class: "ed-code", "aria-label": "Code source", "aria-describedby": "ed-shortcuts",
-    spellcheck: "false", autocomplete: "off", autocapitalize: "off", wrap: "off" });
-  const gutter = h("pre", { class: "ed-gutter", "aria-hidden": "true" });
-  const codePane = h("div", { class: "ed-code-pane", hidden: true }, gutter, code);
+  const codePane = h("div", { class: "ed-code-pane", hidden: true });
+  const tabs = h("div", { class: "ed-tabs", role: "group", "aria-label": "Fichiers ouverts" });
+  const documents = new Map(), openTabs = new Set(), expandedFolders = new Set();
+  const code = CM(codePane, {
+    theme: "deploy", screenReaderLabel: "Code source", lineNumbers: true, styleActiveLine: true,
+    matchBrackets: true, autoCloseBrackets: true, indentUnit: 2, tabSize: 2,
+    foldGutter: true, gutters: ["CodeMirror-linenumbers", "CodeMirror-foldgutter"],
+    extraKeys: {
+      "Ctrl-/": "toggleComment", "Cmd-/": "toggleComment",
+      "Ctrl-h": "replace", "Cmd-Alt-f": "replace",
+      Tab: (editor) => {
+        if (editor.somethingSelected()) editor.indentSelection("add");
+        else editor.replaceSelection(" ".repeat(editor.getOption("indentUnit")), "end", "+input");
+      },
+      "Shift-Tab": (editor) => editor.indentSelection("subtract"),
+      Esc: (editor) => editor.getInputField().blur()
+    }
+  });
   const position = h("span");
+  const language = h("span");
   const codeStatus = h("div", { class: "ed-code-status", hidden: true }, position,
-    h("span", { id: "ed-shortcuts" }, "Ctrl/⌘ + S · Enregistrer"));
+    language, h("span", {}, "UTF-8"));
   const fileMessage = h("p", { class: "ed-message fe-meta" });
   const status = h("span", { class: "ed-status fe-meta", role: "status" });
   const message = nameInput("Message du commit", "Message du commit");
@@ -115,6 +165,7 @@ VIEWS["Éditeur"] = async (root) => {
   const stage = h("div", { class: "ed-preview-stage" }, frame, publishedFrame);
   const previewNote = h("p", { class: "ed-preview-note fe-meta", role: "status" });
   const importFile = h("input", { type: "file", tabindex: "-1", hidden: true });
+  const find = btn("Rechercher", "search", () => code.execCommand("findPersistent"));
   const rename = btn("Renommer", "pencil", () => changePath(true));
   const remove = btn("Supprimer", "trash-2", deleteFile);
   const discard = btn("Abandonner le brouillon", null, discardDraft);
@@ -134,22 +185,30 @@ VIEWS["Éditeur"] = async (root) => {
   const liveLink = publishedUrl && h("a", { class: "fe-btn ed-panel-action", href: publishedUrl, target: "_blank",
     rel: "noopener", title: "Ouvrir le site publié", "aria-label": "Ouvrir le site publié" }, ic("external-link"), "Ouvrir");
 
+  const previewPanel = h("section", { class: "ed-panel ed-preview", "aria-label": "Aperçu du projet" },
+    h("div", { class: "ed-panel-head" }, h("h2", {}, "Aperçu"), mode, size, liveLink),
+    h("div", { class: "ed-preview-page" }, choices), stage, previewNote);
+  const toggleLabel = h("span", {}, "Masquer l’aperçu");
+  const previewToggle = h("button", { type: "button", class: "fe-btn", "aria-expanded": "true", onclick: () => {
+    const hidden = previewPanel.hidden = !previewPanel.hidden;
+    panes.classList.toggle("ed-code-only", hidden);
+    toggleLabel.textContent = hidden ? "Afficher l’aperçu" : "Masquer l’aperçu";
+    previewToggle.setAttribute("aria-expanded", String(!hidden));
+    code.refresh();
+  } }, ic("panel-right"), toggleLabel);
+  const panes = h("div", { class: "ed-panes" },
+    h("section", { class: "ed-panel ed-explorer", "aria-label": "Explorateur" },
+      h("div", { class: "ed-panel-head" }, h("h2", {}, "Fichiers"),
+        h("div", { class: "ed-panel-actions" }, newFile, upload, importFile)),
+      filter, list),
+    h("section", { class: "ed-panel ed-source", "aria-label": "Édition du code" },
+      tabs, h("div", { class: "ed-panel-head ed-file-tools" }, title, find, rename, remove),
+      fileMessage, codePane, visual, codeStatus), previewPanel);
   root.append(h("div", { class: "ed-workspace" },
     h("div", { class: "ed-toolbar" },
       h("span", { class: "ed-branch fe-meta" }, h("strong", {}, project.name), ic("git-branch"), branch),
-      h("div", { class: "ed-publish-actions" }, message, discard, save, publish), status),
-    h("div", { class: "ed-panes" },
-      h("section", { class: "ed-panel ed-explorer", "aria-label": "Explorateur" },
-        h("div", { class: "ed-panel-head" }, h("h2", {}, "Fichiers"),
-          h("div", { class: "ed-panel-actions" }, newFile, upload, importFile)),
-        filter, list),
-      h("section", { class: "ed-panel ed-source", "aria-label": "Édition du code" },
-        h("div", { class: "ed-panel-head" }, title, rename, remove),
-        fileMessage, codePane, visual, codeStatus),
-      h("section", { class: "ed-panel ed-preview", "aria-label": "Aperçu du projet" },
-        h("div", { class: "ed-panel-head" }, h("h2", {}, "Aperçu"), mode, size, liveLink),
-        h("div", { class: "ed-preview-page" }, choices),
-        stage, previewNote))));
+      h("div", { class: "ed-publish-actions" }, message, previewToggle, discard, save, publish), status), panes));
+
 
   function fitPreview() {
     const { clientWidth, clientHeight } = stage;
@@ -162,8 +221,10 @@ VIEWS["Éditeur"] = async (root) => {
   }
 
   const fitObserver = new ResizeObserver(() => {
-    if (root.isConnected) fitPreview();
-    else fitObserver.disconnect();
+    if (root.isConnected) {
+      fitPreview();
+      if (!codePane.hidden) code.refresh();
+    } else fitObserver.disconnect();
   });
   fitObserver.observe(stage);
 
@@ -196,23 +257,66 @@ VIEWS["Éditeur"] = async (root) => {
     save.disabled = busy || !state.changes.size;
     discard.disabled = busy || !state.changes.size;
     rename.disabled = remove.disabled = busy || !selected || !entry(selected);
-    code.readOnly = busy;
+    code.setOption("readOnly", busy);
+    find.disabled = codePane.hidden;
     applyVisual.disabled = busy;
   }
 
   function renderFiles() {
     const query = filter.value.trim().toLowerCase();
-    list.replaceChildren(...paths().filter((path) => path.toLowerCase().includes(query)).map((path) => {
-      const separator = path.lastIndexOf("/");
+    const available = paths().filter((path) => path.toLowerCase().includes(query));
+    const folders = new Map([["", list]]);
+    list.replaceChildren();
+    for (const path of available) {
+      const parts = path.split("/");
+      const name = parts.pop();
+      let prefix = "";
+      let parent = list;
+      for (const part of parts) {
+        prefix += part + "/";
+        if (!folders.has(prefix)) {
+          const key = prefix;
+          const children = h("ul", { class: "ed-tree-children" });
+          const folder = h("details", { open: Boolean(query) || expandedFolders.has(key) },
+            h("summary", {}, h("span", { class: "ed-tree-marker", "aria-hidden": "true" }, "▸"), h("span", {}, part)), children);
+          folder.querySelector("summary").addEventListener("click", () => {
+            if (folder.open) expandedFolders.delete(key);
+            else expandedFolders.add(key);
+          });
+          parent.append(h("li", {}, folder));
+          folders.set(key, children);
+        }
+        parent = folders.get(prefix);
+      }
       const item = h("button", { type: "button", class: "ed-file", "aria-current": path === selected ? "true" : null,
-        title: path, "aria-label": path, onclick: () => openFile(path) },
-      h("span", { class: "ed-file-name" }, path.slice(separator + 1)),
-      separator >= 0 && h("span", { class: "ed-file-directory" }, path.slice(0, separator)),
+        title: path, "aria-label": path, onclick: () => openFile(path, true) },
+      h("span", { class: "ed-file-type", "aria-hidden": "true" }, extension(path).slice(0, 3)),
+      h("span", { class: "ed-file-name" }, name),
       state.changes.has(path) && h("span", { class: "ed-changed", title: "Modifié" }, "●"));
-      return h("li", {}, item);
-    }));
-    if (!list.children.length) list.append(h("li", { class: "ed-message fe-meta" }, "Aucun fichier."));
+      parent.append(h("li", {}, item));
+    }
+    if (!available.length) list.append(h("li", { class: "ed-message fe-meta" }, "Aucun fichier."));
+    renderTabs();
     refreshControls();
+  }
+
+  function renderTabs() {
+    tabs.replaceChildren(...[...openTabs].map((path) => h("div", {
+      class: "ed-tab" + (path === selected ? " ed-tab-active" : "")
+    },
+    h("button", { type: "button", class: "ed-tab-select", title: path, "aria-current": path === selected ? "true" : null,
+      onclick: () => openFile(path, true) }, path.split("/").pop()),
+    state.changes.has(path) && h("span", { class: "ed-changed", title: "Modifié" }, "●"),
+    h("button", { type: "button", class: "ed-tab-close", title: "Fermer " + path,
+      "aria-label": "Fermer " + path, onclick: () => closeTab(path) }, "×"))));
+  }
+
+  function closeTab(path) {
+    const paths = [...openTabs];
+    const index = paths.indexOf(path);
+    openTabs.delete(path);
+    if (selected === path) openFile(paths[index + 1] || paths[index - 1] || "", true);
+    else renderTabs();
   }
 
   function updatePages(preferred = activePreview) {
@@ -259,8 +363,14 @@ VIEWS["Éditeur"] = async (root) => {
     }, 350);
   }
 
-  async function openFile(path) {
+  async function openFile(path, focus = false) {
     selected = path;
+    if (path) {
+      openTabs.add(path);
+      const parts = path.split("/");
+      parts.pop();
+      parts.forEach((_, i) => expandedFolders.add(parts.slice(0, i + 1).join("/") + "/"));
+    }
     const version = ++fileVersion;
     openedText = null;
     title.textContent = path || "Sélectionnez un fichier";
@@ -277,10 +387,22 @@ VIEWS["Éditeur"] = async (root) => {
       if (editorMediaTypes[path.split(".").pop().toLowerCase()] && !/\.svg$/i.test(path)) throw new TypeError("Fichier multimédia");
       const source = decodeEditorText(bytes);
       if (source.includes("\0")) throw new TypeError("Fichier binaire");
-      code.value = openedText = source;
+      const activeMode = Object.hasOwn(modes, extension(path)) ? modes[extension(path)] : null;
+      let doc = documents.get(path);
+      if (!doc || doc.getValue() !== source) {
+        doc = new CM.Doc(source, activeMode);
+        documents.set(path, doc);
+      }
+      openedText = source;
+      if (code.getDoc() !== doc) code.swapDoc(doc);
       codePane.hidden = codeStatus.hidden = false;
-      code.scrollTop = code.scrollLeft = 0;
-      updateGutter();
+      const labels = { htmlmixed: "HTML", javascript: "JavaScript", "text/typescript": "TypeScript",
+        "text/typescript-jsx": "TypeScript JSX", "application/json": "JSON", python: "Python", markdown: "Markdown" };
+      language.textContent = labels[activeMode] || activeMode?.replace("text/x-", "").toUpperCase() || "Texte";
+      code.refresh();
+      updatePosition();
+      refreshControls();
+      if (focus) code.focus();
       visual.hidden = !isHtml(path);
       fileMessage.hidden = true;
     } catch (error) {
@@ -300,15 +422,15 @@ VIEWS["Éditeur"] = async (root) => {
   }
 
   function updateCode() {
-    if (busy || !selected || codePane.hidden || openedText === code.value) return;
+    if (busy || !selected || codePane.hidden || openedText === code.getValue()) return;
     const current = entry(selected);
-    const content = toB64(code.value);
+    const content = toB64(code.getValue());
     const original = files.get(selected);
     if (original && blobCache.has(original.sha)) {
       const path = selected;
-      const snapshot = code.value;
+      const snapshot = code.getValue();
       blobCache.get(original.sha).then((originalContent) => {
-        if (originalContent === content && selected === path && code.value === snapshot && state.changes.get(path)?.content === content) {
+        if (originalContent === content && selected === path && code.getValue() === snapshot && state.changes.get(path)?.content === content) {
           state.changes.delete(path);
           changed();
           renderFiles();
@@ -316,8 +438,8 @@ VIEWS["Éditeur"] = async (root) => {
       });
     }
     setChange(selected, { mode: current.mode, type: "blob", content });
-    openedText = code.value;
-    updateGutter();
+    openedText = code.getValue();
+    updatePosition();
     changed();
     renderFiles();
     queuePreview();
@@ -345,7 +467,11 @@ VIEWS["Éditeur"] = async (root) => {
       if (entry(path)) throw new Error("Un fichier existe déjà à ce chemin.");
       const previous = renaming ? entry(source) : { type: "blob", mode: "100644", content: "" };
       setChange(path, previous);
-      if (renaming) setChange(source, null);
+      if (renaming) {
+        setChange(source, null);
+        openTabs.delete(source);
+        documents.delete(source);
+      }
       changed();
       updatePages(path === activePreview || source === activePreview ? path : activePreview);
       await openFile(path);
@@ -356,6 +482,8 @@ VIEWS["Éditeur"] = async (root) => {
   function deleteFile() {
     if (busy || !selected || !confirm(`Supprimer ${selected} du brouillon ?`)) return;
     setChange(selected, null);
+    openTabs.delete(selected);
+    documents.delete(selected);
     changed();
     updatePages();
     openFile("");
@@ -432,8 +560,8 @@ VIEWS["Éditeur"] = async (root) => {
     if (busy || codePane.hidden || !isHtml(selected) || !selector.value.trim()) return;
     try {
       if (!text.value && !style.value) throw new Error("Saisissez un texte ou des déclarations CSS à appliquer.");
-      code.value = editElement(code.value, selector.value.trim(), text.value, style.value);
-      updateCode();
+      const source = editElement(code.getValue(), selector.value.trim(), text.value, style.value);
+      code.replaceRange(source, { line: 0, ch: 0 }, code.posFromIndex(code.getValue().length), "+input");
     } catch (error) { showStatus(error.message); }
   }
 
@@ -458,32 +586,12 @@ VIEWS["Éditeur"] = async (root) => {
   });
 
   function updatePosition() {
-    const before = code.value.slice(0, code.selectionStart);
-    const line = before.split("\n").length;
-    const column = before.length - before.lastIndexOf("\n");
-    position.textContent = `Ligne ${line}, col. ${column}`;
+    const { line, ch } = code.getCursor();
+    position.textContent = `Ligne ${line + 1}, col. ${ch + 1}`;
   }
 
-  function updateGutter() {
-    const total = code.value.split("\n").length;
-    gutter.textContent = Array.from({ length: total }, (_, i) => i + 1).join("\n");
-    gutter.scrollTop = code.scrollTop;
-    updatePosition();
-  }
-
-  code.addEventListener("scroll", () => { gutter.scrollTop = code.scrollTop; });
-  code.addEventListener("selectionchange", updatePosition);
-  code.addEventListener("keyup", updatePosition);
-  code.addEventListener("click", updatePosition);
-  code.addEventListener("keydown", (event) => {
-    if (busy) return;
-    if (event.key === "Escape") code.blur();
-    if (event.key !== "Tab" || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey || code.readOnly || code.selectionStart !== code.selectionEnd) return;
-    event.preventDefault();
-    code.setRangeText("  ", code.selectionStart, code.selectionEnd, "end");
-    updateCode();
-  });
-  code.addEventListener("input", updateCode);
+  code.on("cursorActivity", updatePosition);
+  code.on("change", updateCode);
   filter.addEventListener("input", renderFiles);
   choices.addEventListener("change", () => updatePages(choices.value));
   size.addEventListener("change", fitPreview);
