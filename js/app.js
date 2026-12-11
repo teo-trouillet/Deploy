@@ -449,7 +449,7 @@ async function render(target) {
     if (label !== "Git" && !LS("fe_token") && !S.proxy && !["Sécurité"].includes(label))
       box.append(onboarding());
     else if (PROJ.includes(label) && !cur()) box.append(h("div", { class: "fe-card" }, "Aucun projet sélectionné.", btn("Sélectionner un projet", "folder-git-2", () => document.getElementById("project-switcher").click(), "primary")));
-    else { if (PROJ.includes(label) && window.DP.projBar) await window.DP.projBar(box, label); await fn(box); }
+    else { if (PROJ.includes(label) && label !== "Éditeur" && window.DP.projBar) await window.DP.projBar(box, label); await fn(box); }
   } catch (e) { box.append(h("div", { class: "fe-card" }, "Erreur : " + e.message)); } finally { sk.remove(); }
   icons();
 }

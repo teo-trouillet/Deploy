@@ -188,7 +188,9 @@ function renderPage(label) {
     description.textContent = pageDescriptions[label]
         || `Section ${label}.`;
 
-    page.append(heading, description);
+    page.append(heading);
+    if (label === "Éditeur") page.classList.add("editor-view");
+    else page.append(description);
     contentBody.appendChild(page);
     if (window.Deploy) window.Deploy.render(label, page);
 }

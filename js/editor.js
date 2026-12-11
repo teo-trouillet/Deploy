@@ -50,6 +50,7 @@ VIEWS["Éditeur"] = async (root) => {
   const repo = cur();
   const project = await getMeta(repo);
   if (!root.isConnected || cur() !== repo) return;
+  document.getElementById("content-title").textContent = `/ ${project.name} / Éditeur`;
   const branch = project.default_branch;
   const api = `/repos/${repo}/git`;
   const ref = `${api}/ref/heads/${encPath(branch)}`;
@@ -82,15 +83,21 @@ VIEWS["Éditeur"] = async (root) => {
   const choices = h("select", { class: "fe-select", "aria-label": "Page à prévisualiser" });
   const size = h("select", { class: "fe-select ed-size", "aria-label": "Format de l’aperçu" },
     h("option", { value: "desktop" }, "Ordinateur"), h("option", { value: "mobile" }, "Mobile"));
+  const publishedUrl = /^https?:\/\//i.test(project._url || "") ? project._url : "";
+  const mode = h("select", { class: "fe-select", "aria-label": "Source de l’aperçu", hidden: !publishedUrl },
+    h("option", { value: "draft" }, "Brouillon"), h("option", { value: "live" }, "Site publié"));
   const frame = h("iframe", { class: "ed-frame", sandbox: "", title: "Aperçu du projet", hidden: true, referrerpolicy: "no-referrer" });
-  const previewNote = h("p", { class: "ed-message fe-meta", role: "status" });
+  const publishedFrame = h("iframe", { class: "ed-frame", sandbox: "allow-scripts", title: "Aperçu du site publié", hidden: true, referrerpolicy: "no-referrer" });
+  const stage = h("div", { class: "ed-preview-stage" }, frame, publishedFrame);
+  const previewNote = h("p", { class: "ed-preview-note fe-meta", role: "status" });
   const importFile = h("input", { type: "file", tabindex: "-1", hidden: true });
   const rename = btn("Renommer", "pencil", () => changePath(true));
   const remove = btn("Supprimer", "trash-2", deleteFile);
   const discard = btn("Abandonner le brouillon", null, discardDraft);
   const save = btn("Enregistrer", "save", saveDraft);
   const publish = btn("Publier", "rocket", publishDraft, "primary");
-  const newFile = btn("Nouveau fichier", "file-plus", () => changePath(false));
+  const newFile = btn("Nouveau", "file-plus", () => changePath(false));
+  newFile.setAttribute("aria-label", "Nouveau fichier");
   const upload = btn("Importer", "upload", () => importFile.click());
   const selector = nameInput("Sélecteur CSS", "Sélecteur CSS, ex. .hero h1");
   const text = nameInput("Nouveau texte", "Nouveau texte");
@@ -100,23 +107,42 @@ VIEWS["Éditeur"] = async (root) => {
     h("summary", {}, "Modifier un élément HTML"),
     h("div", { class: "ed-inspector-fields" }, selector, text, style, applyVisual));
 
-  const liveLink = project._url && /^https?:\/\//i.test(project._url)
-    ? h("a", { class: "fe-btn", href: project._url, target: "_blank", rel: "noopener" }, ic("external-link"), "Site publié") : null;
+  const liveLink = publishedUrl && h("a", { class: "fe-btn ed-panel-action", href: publishedUrl, target: "_blank",
+    rel: "noopener", title: "Ouvrir le site publié", "aria-label": "Ouvrir le site publié" }, ic("external-link"), "Ouvrir");
 
   root.append(h("div", { class: "ed-workspace" },
     h("div", { class: "ed-toolbar" },
-      h("span", { class: "ed-branch fe-meta" }, ic("git-branch"), branch),
-      message, save, publish, discard, status),
+      h("span", { class: "ed-branch fe-meta" }, h("strong", {}, project.name), ic("git-branch"), branch),
+      h("div", { class: "ed-publish-actions" }, message, discard, save, publish), status),
     h("div", { class: "ed-panes" },
       h("section", { class: "ed-panel ed-explorer", "aria-label": "Explorateur" },
-        h("div", { class: "ed-panel-head" }, h("h2", {}, "Fichiers"), newFile, upload, importFile),
+        h("div", { class: "ed-panel-head" }, h("h2", {}, "Fichiers"),
+          h("div", { class: "ed-panel-actions" }, newFile, upload, importFile)),
         filter, list),
       h("section", { class: "ed-panel ed-source", "aria-label": "Édition du code" },
         h("div", { class: "ed-panel-head" }, title, rename, remove),
         fileMessage, code, visual),
       h("section", { class: "ed-panel ed-preview", "aria-label": "Aperçu du projet" },
-        h("div", { class: "ed-panel-head" }, h("h2", {}, "Aperçu"), choices, size, liveLink),
-        previewNote, frame))));
+        h("div", { class: "ed-panel-head" }, h("h2", {}, "Aperçu"), mode, size, liveLink),
+        h("div", { class: "ed-preview-page" }, choices),
+        stage, previewNote))));
+
+  function fitPreview() {
+    const { clientWidth, clientHeight } = stage;
+    if (!clientWidth || !clientHeight) return;
+    const width = size.value === "mobile" ? 390 : 1280;
+    const scale = Math.min(1, clientWidth / width);
+    stage.style.setProperty("--ed-page-width", width + "px");
+    stage.style.setProperty("--ed-page-height", Math.ceil(clientHeight / scale) + "px");
+    stage.style.setProperty("--ed-page-scale", scale);
+  }
+
+  const fitObserver = new ResizeObserver(() => {
+    if (root.isConnected) fitPreview();
+    else fitObserver.disconnect();
+  });
+  fitObserver.observe(stage);
+
 
   function entry(path) {
     return state.changes.has(path) ? state.changes.get(path) : files.get(path);
@@ -153,8 +179,12 @@ VIEWS["Éditeur"] = async (root) => {
   function renderFiles() {
     const query = filter.value.trim().toLowerCase();
     list.replaceChildren(...paths().filter((path) => path.toLowerCase().includes(query)).map((path) => {
-      const item = h("button", { type: "button", class: "ed-file", "aria-current": path === selected ? "true" : null, title: path,
-        onclick: () => openFile(path) }, h("span", {}, path), state.changes.has(path) && h("span", { class: "ed-changed", "aria-label": "Modifié" }, "●"));
+      const separator = path.lastIndexOf("/");
+      const item = h("button", { type: "button", class: "ed-file", "aria-current": path === selected ? "true" : null,
+        title: path, "aria-label": path, onclick: () => openFile(path) },
+      h("span", { class: "ed-file-name" }, path.slice(separator + 1)),
+      separator >= 0 && h("span", { class: "ed-file-directory" }, path.slice(0, separator)),
+      state.changes.has(path) && h("span", { class: "ed-changed", title: "Modifié" }, "●"));
       return h("li", {}, item);
     }));
     if (!list.children.length) list.append(h("li", { class: "ed-message fe-meta" }, "Aucun fichier."));
@@ -167,13 +197,23 @@ VIEWS["Éditeur"] = async (root) => {
       : ["index.html", "docs/index.html", "public/index.html", ...pages].find((path) => pages.includes(path)) || "";
     choices.replaceChildren(...pages.map((path) => h("option", { value: path }, path)));
     choices.value = activePreview;
-    choices.hidden = size.hidden = !pages.length;
+    choices.hidden = mode.value === "live" || !pages.length;
+    size.hidden = !pages.length && !publishedUrl;
     queuePreview();
   }
 
   function queuePreview() {
     clearTimeout(previewTimer);
     const version = ++previewVersion;
+    const live = mode.value === "live";
+    choices.hidden = live || !activePreview;
+    publishedFrame.hidden = !live;
+    if (live) {
+      frame.hidden = true;
+      if (!publishedFrame.hasAttribute("src")) publishedFrame.src = publishedUrl;
+      previewNote.textContent = "Version publiée. Ouvrez le site dans un onglet si son serveur bloque l’intégration.";
+      return;
+    }
     if (!activePreview) {
       frame.hidden = true;
       previewNote.textContent = "Ajoutez une page HTML ou ouvrez le site publié pour voir le rendu de l’application compilée.";
@@ -184,9 +224,9 @@ VIEWS["Éditeur"] = async (root) => {
       try {
         const source = await editorPreview(activePreview, read);
         if (!root.isConnected || version !== previewVersion) return;
-        frame.srcdoc = source;
         frame.hidden = false;
-        previewNote.textContent = "Aperçu local du HTML, du CSS et des médias du projet. Les scripts s’exécutent sur le site publié.";
+        if (frame.srcdoc !== source) frame.srcdoc = source;
+        previewNote.textContent = "Brouillon · HTML, CSS et médias. Les scripts sont disponibles sur le site publié.";
       } catch (error) {
         if (version !== previewVersion) return;
         frame.hidden = true;
@@ -393,7 +433,8 @@ VIEWS["Éditeur"] = async (root) => {
   code.addEventListener("input", updateCode);
   filter.addEventListener("input", renderFiles);
   choices.addEventListener("change", () => updatePages(choices.value));
-  size.addEventListener("change", () => frame.classList.toggle("ed-frame-mobile", size.value === "mobile"));
+  size.addEventListener("change", fitPreview);
+  mode.addEventListener("change", queuePreview);
   root.addEventListener("keydown", (event) => {
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
       event.preventDefault();
