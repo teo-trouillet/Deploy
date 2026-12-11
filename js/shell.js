@@ -141,6 +141,7 @@ const pageDescriptions = {
     "Projets": "Vos dépôts GitHub : sélectionnez-en un pour ouvrir son tableau de bord.",
     "Activité": "Activité récente de votre compte GitHub.",
     "Aperçu": "Vue d'ensemble du projet sélectionné.",
+    "Éditeur": "Modifiez les fichiers de votre projet et vérifiez le rendu avant de publier.",
     "Fichiers": "Parcourez, modifiez et poussez des fichiers directement sur GitHub.",
     "Journaux": "Journaux d'exécution des déploiements.",
     "Domaines": "URL GitHub Pages, domaine personnalisé et HTTPS.",

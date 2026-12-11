@@ -83,6 +83,14 @@ async function vPreviews(root) {
   if (prs.some((p) => !up.has("pr-" + p.number))) S.timer = setTimeout(() => render(S.cur), 12000);
 }
 
+async function commitTree(repo, branch, head, entries, message) {
+  const api = `/repos/${repo}/git`;
+  const tree = await gh(api + "/trees", { method: "POST", body: { base_tree: head.tree.sha, tree: entries } });
+  const commit = await gh(api + "/commits", { method: "POST", body: { message, tree: tree.sha, parents: [head.sha] } });
+  await gh(api + "/refs/heads/" + encPath(branch), { method: "PATCH", body: { sha: commit.sha, force: false } });
+  return { sha: commit.sha, tree: { sha: tree.sha } };
+}
+
 function commitCard(repo, m, path) {
   const inp = h("input", { type: "file", multiple: true });
   const msg = h("input", { class: "fe-input", value: "Update via Deploy", style: "flex:1;min-width:220px" });
@@ -92,7 +100,7 @@ function commitCard(repo, m, path) {
       const L = loading("Commit sur " + m.default_branch, 4);
       try {
         L.step("Lecture de la branche");
-        const ref = await gh(`/repos/${repo}/git/ref/heads/${m.default_branch}`), head = await gh(`/repos/${repo}/git/commits/${ref.object.sha}`);
+        const ref = await gh(`/repos/${repo}/git/ref/heads/${encPath(m.default_branch)}`), head = await gh(`/repos/${repo}/git/commits/${ref.object.sha}`);
         L.step(`Envoi de ${files.length} fichier(s)`);
         const tree = [];
         for (const f of files) {
@@ -101,10 +109,7 @@ function commitCard(repo, m, path) {
           tree.push({ path: (path ? path + "/" : "") + f.name, mode: "100644", type: "blob", sha: blob.sha });
         }
         L.step("Création du commit");
-        const t = await gh(`/repos/${repo}/git/trees`, { method: "POST", body: { base_tree: head.tree.sha, tree } });
-        const c = await gh(`/repos/${repo}/git/commits`, { method: "POST", body: { message: msg.value || "Update via Deploy", tree: t.sha, parents: [ref.object.sha] } });
-        L.step("Envoi vers GitHub");
-        await gh(`/repos/${repo}/git/refs/heads/${m.default_branch}`, { method: "PATCH", body: { sha: c.sha } });
+        await commitTree(repo, m.default_branch, head, tree, msg.value || "Update via Deploy");
         L.close(); go("Déploiements");
       } catch (e) { L.close(); throw e; }
     }, "Commit poussé : déploiement en cours"), "primary")));
@@ -138,7 +143,7 @@ async function getMeta(repo) {
   const c = cache[repo]; if (c && Date.now() - c.t < 30000) return c.m;
   const m = await gh(`/repos/${repo}`); m._url = m.has_pages ? await pagesUrl(repo) : null; cache[repo] = { t: Date.now(), m }; return m;
 }
-const NEED = ["Aperçu", "Déploiements", "Journaux", "Fichiers", "Domaines", "Variables d'environnement", "Statistiques", "Général", "Environnements", "Publications", "Tags", "Changelog", "Comparer", "Support"];
+const NEED = ["Aperçu", "Déploiements", "Journaux", "Fichiers", "Éditeur", "Domaines", "Variables d'environnement", "Statistiques", "Général", "Environnements", "Publications", "Tags", "Changelog", "Comparer", "Support"];
 const syncSwitcher = () => {
   swName.textContent = cur() ? short(cur()) : "Sélectionner un projet";
   sw.classList.toggle("attn", !cur());
@@ -399,7 +404,7 @@ async function vSecurity(root) {
     h("div", { class: "fe-setfoot fe-footrow" }, h("span", { class: "fe-meta" }, "Vous pouvez révoquer le jeton à tout moment."), link("https://github.com/settings/tokens", "Gérer mes jetons")))));
 }
 Object.assign(VIEWS, { "Sécurité": vSecurity });
-Object.assign(window.DP, { setProject, projBar, syncSwitcher });
+Object.assign(window.DP, { setProject, projBar, syncSwitcher, getMeta, commitTree, encPath });
 syncSwitcher();
 // Ouvre les deux premiers groupes (Projet, Déploiements) après l'animation d'arrivée.
 setTimeout(() => [...document.querySelectorAll(".nav-group-title")].slice(0, 2).forEach((b, i) => setTimeout(() => b.getAttribute("aria-expanded") === "false" && b.click(), i * 250)), 2300);
