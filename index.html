@@ -5,6 +5,24 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="Deploy : tableau de bord pour déployer et gérer vos sites GitHub Pages.">
     <title>Deploy</title>
+    <script>
+    (() => {
+        const path = location.pathname;
+        const direct = /^(.*\/)editeur(?:\/([A-Za-z0-9-]+~[A-Za-z0-9_.-]+))?\/?$/.exec(path);
+        const fallback = new URLSearchParams(location.search).get("editeur");
+        if (!direct && fallback !== "" && !/^[A-Za-z0-9-]+~[A-Za-z0-9_.-]+$/.test(fallback || "")) return;
+        const base = direct ? new URL(direct[1], location.origin) : new URL(".", location.href);
+        const token = direct ? direct[2] || "" : fallback;
+        const element = document.createElement("base");
+        element.href = base.href;
+        document.head.append(element);
+        if (!direct) history.replaceState(null, "", new URL("editeur/" + token, base));
+        window.DeployEditorRoute = { base, repo: token.replace("~", "/") };
+        document.documentElement.classList.add("editor-window");
+        // Le navigateur a déjà copié le sessionStorage de l’onglet d’origine.
+        window.opener = null;
+    })();
+    </script>
     <script>try{var t=localStorage.getItem("fe_theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
     <link rel="stylesheet" href="css/shell.css">
     <link rel="stylesheet" href="css/views.css">
@@ -185,6 +203,11 @@
     </section>
 
     <section class="section content">
+        <header class="editor-window-header">
+            <a href="./" class="editor-back"><i data-lucide="arrow-left"></i> Deploy</a>
+            <span>Éditeur de projet</span>
+            <button type="button" class="editor-theme" aria-label="Changer de thème"><i data-lucide="sun-moon"></i></button>
+        </header>
         <header class="content-header">
             <button type="button" class="mobile-menu" aria-label="Ouvrir le menu"><i data-lucide="menu"></i></button>
             <span id="content-title">/ Accueil</span>

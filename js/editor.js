@@ -47,14 +47,32 @@ function fileData(file) {
 const nameInput = (label, placeholder) => h("input", { class: "fe-input", "aria-label": label, placeholder });
 
 VIEWS["Éditeur"] = async (root) => {
-  const repo = cur();
+  const route = window.DeployEditorRoute;
+  const repo = route?.repo;
+  if (!repo) {
+    root.append(h("div", { class: "ed-login" }, h("p", {}, "Ouvrez un projet dans Deploy pour accéder à son éditeur."),
+      h("a", { class: "fe-btn primary", href: "./#projets" }, "Choisir un projet")));
+    return;
+  }
+  await window.DP.authReady;
+  if (!root.isConnected) return;
+  if (!S.user) {
+    const gate = h("div", { class: "ed-login" },
+      h("h2", {}, "Connexion GitHub requise"),
+      h("p", {}, "Connectez-vous pour charger les fichiers de " + repo + "."));
+    root.append(gate);
+    await VIEWS.Git(gate);
+    return;
+  }
+  const account = S.user;
   const project = await getMeta(repo);
   if (!root.isConnected || cur() !== repo) return;
+  if (project.permissions?.push === false) throw new Error("Votre compte GitHub ne peut pas modifier ce dépôt.");
+  document.title = `${project.name} · Éditeur Deploy`;
   document.getElementById("content-title").textContent = `/ ${project.name} / Éditeur`;
   const branch = project.default_branch;
   const api = `/repos/${repo}/git`;
   const ref = `${api}/ref/heads/${encPath(branch)}`;
-  const account = S.user || await gh("/user");
   const key = `deploy_editor:${account.id || account.login}:${repo}:${branch}`;
   const saved = sessions.get(key) || readDraft(key);
   const remoteRef = await gh(ref);
@@ -76,7 +94,13 @@ VIEWS["Éditeur"] = async (root) => {
   const filter = nameInput("Filtrer les fichiers", "Filtrer les fichiers…");
   const list = h("ul", { class: "ed-files", "aria-label": "Fichiers du projet" });
   const title = h("strong", { class: "ed-path" }, "Sélectionnez un fichier");
-  const code = h("textarea", { class: "ed-code", "aria-label": "Code source", spellcheck: "false", wrap: "off", hidden: true });
+  const code = h("textarea", { class: "ed-code", "aria-label": "Code source", "aria-describedby": "ed-shortcuts",
+    spellcheck: "false", autocomplete: "off", autocapitalize: "off", wrap: "off" });
+  const gutter = h("pre", { class: "ed-gutter", "aria-hidden": "true" });
+  const codePane = h("div", { class: "ed-code-pane", hidden: true }, gutter, code);
+  const position = h("span");
+  const codeStatus = h("div", { class: "ed-code-status", hidden: true }, position,
+    h("span", { id: "ed-shortcuts" }, "Ctrl/⌘ + S · Enregistrer"));
   const fileMessage = h("p", { class: "ed-message fe-meta" });
   const status = h("span", { class: "ed-status fe-meta", role: "status" });
   const message = nameInput("Message du commit", "Message du commit");
@@ -121,7 +145,7 @@ VIEWS["Éditeur"] = async (root) => {
         filter, list),
       h("section", { class: "ed-panel ed-source", "aria-label": "Édition du code" },
         h("div", { class: "ed-panel-head" }, title, rename, remove),
-        fileMessage, code, visual),
+        fileMessage, codePane, visual, codeStatus),
       h("section", { class: "ed-panel ed-preview", "aria-label": "Aperçu du projet" },
         h("div", { class: "ed-panel-head" }, h("h2", {}, "Aperçu"), mode, size, liveLink),
         h("div", { class: "ed-preview-page" }, choices),
@@ -240,7 +264,7 @@ VIEWS["Éditeur"] = async (root) => {
     const version = ++fileVersion;
     openedText = null;
     title.textContent = path || "Sélectionnez un fichier";
-    code.hidden = visual.hidden = true;
+    codePane.hidden = codeStatus.hidden = visual.hidden = true;
     selector.value = text.value = style.value = "";
     fileMessage.textContent = path ? "Chargement du fichier…" : "";
     fileMessage.hidden = !path;
@@ -254,7 +278,9 @@ VIEWS["Éditeur"] = async (root) => {
       const source = decodeEditorText(bytes);
       if (source.includes("\0")) throw new TypeError("Fichier binaire");
       code.value = openedText = source;
-      code.hidden = false;
+      codePane.hidden = codeStatus.hidden = false;
+      code.scrollTop = code.scrollLeft = 0;
+      updateGutter();
       visual.hidden = !isHtml(path);
       fileMessage.hidden = true;
     } catch (error) {
@@ -274,7 +300,7 @@ VIEWS["Éditeur"] = async (root) => {
   }
 
   function updateCode() {
-    if (busy || !selected || code.hidden || openedText === code.value) return;
+    if (busy || !selected || codePane.hidden || openedText === code.value) return;
     const current = entry(selected);
     const content = toB64(code.value);
     const original = files.get(selected);
@@ -291,6 +317,7 @@ VIEWS["Éditeur"] = async (root) => {
     }
     setChange(selected, { mode: current.mode, type: "blob", content });
     openedText = code.value;
+    updateGutter();
     changed();
     renderFiles();
     queuePreview();
@@ -322,7 +349,7 @@ VIEWS["Éditeur"] = async (root) => {
       changed();
       updatePages(path === activePreview || source === activePreview ? path : activePreview);
       await openFile(path);
-      if (!code.hidden) code.focus();
+      if (!codePane.hidden) code.focus();
     } catch (error) { showStatus(error.message); }
   }
 
@@ -402,7 +429,7 @@ VIEWS["Éditeur"] = async (root) => {
   }
 
   function visualizeEdit() {
-    if (busy || code.hidden || !isHtml(selected) || !selector.value.trim()) return;
+    if (busy || codePane.hidden || !isHtml(selected) || !selector.value.trim()) return;
     try {
       if (!text.value && !style.value) throw new Error("Saisissez un texte ou des déclarations CSS à appliquer.");
       code.value = editElement(code.value, selector.value.trim(), text.value, style.value);
@@ -430,6 +457,32 @@ VIEWS["Éditeur"] = async (root) => {
     } catch (error) { showStatus(error.message); }
   });
 
+  function updatePosition() {
+    const before = code.value.slice(0, code.selectionStart);
+    const line = before.split("\n").length;
+    const column = before.length - before.lastIndexOf("\n");
+    position.textContent = `Ligne ${line}, col. ${column}`;
+  }
+
+  function updateGutter() {
+    const total = code.value.split("\n").length;
+    gutter.textContent = Array.from({ length: total }, (_, i) => i + 1).join("\n");
+    gutter.scrollTop = code.scrollTop;
+    updatePosition();
+  }
+
+  code.addEventListener("scroll", () => { gutter.scrollTop = code.scrollTop; });
+  code.addEventListener("selectionchange", updatePosition);
+  code.addEventListener("keyup", updatePosition);
+  code.addEventListener("click", updatePosition);
+  code.addEventListener("keydown", (event) => {
+    if (busy) return;
+    if (event.key === "Escape") code.blur();
+    if (event.key !== "Tab" || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey || code.readOnly || code.selectionStart !== code.selectionEnd) return;
+    event.preventDefault();
+    code.setRangeText("  ", code.selectionStart, code.selectionEnd, "end");
+    updateCode();
+  });
   code.addEventListener("input", updateCode);
   filter.addEventListener("input", renderFiles);
   choices.addEventListener("change", () => updatePages(choices.value));

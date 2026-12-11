@@ -1,3 +1,79 @@
+.editor-window-header {
+  display: none;
+}
+
+.editor-launch {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  min-height: min(460px, 65dvh);
+  text-align: center;
+}
+
+.editor-launch a {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+html.editor-window body {
+  display: block;
+}
+
+html.editor-window :is(.nav, .right-rail, .content-header) {
+  display: none;
+}
+
+html.editor-window .content {
+  display: grid;
+  width: 100%;
+  height: 100dvh;
+  min-height: 0;
+  grid-template-rows: 45px minmax(0, 1fr);
+  margin: 0;
+}
+
+html.editor-window .content-body {
+  padding: 0;
+}
+
+.editor-window .editor-window-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: .8rem;
+}
+
+.editor-window-header a,
+.editor-window-header button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px;
+  border: none;
+  background: transparent;
+  color: var(--ink);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.editor-window-header svg {
+  width: 15px;
+  height: 15px;
+}
+
+.ed-login {
+  max-width: 720px;
+  margin: 32px auto;
+}
+
+.ed-login > p {
+  margin-bottom: 16px;
+}
+
 @media (min-width: 1300px) {
   body:not(.nav-collapsed) .content-body:has(.editor-view) {
     padding-right: 0;
@@ -101,7 +177,7 @@
   display: grid;
   grid-template-columns: minmax(165px, .7fr) minmax(225px, 1.15fr) minmax(280px, 1.6fr);
   gap: 10px;
-  height: clamp(500px, calc(100dvh - 220px), 830px);
+  height: clamp(425px, calc(100dvh - 216px), 1100px);
   min-height: 0;
 }
 
@@ -204,18 +280,51 @@
   font-size: .65rem;
 }
 
-.ed-code {
-  display: block;
+.ed-code-pane {
+  display: grid;
   flex: 1 1 auto;
-  width: 100%;
   min-height: 0;
-  padding: 12px 14px;
-  border: 0;
+  grid-template-columns: auto minmax(0, 1fr);
   background: var(--surface-2);
-  color: var(--ink);
+}
+
+.ed-gutter,
+.ed-code {
+  min-height: 0;
+  margin: 0;
+  padding: 12px;
   font: .8rem/1.55 ui-monospace, monospace;
   tab-size: 2;
+}
+
+.ed-gutter {
+  min-width: 3.3ch;
+  overflow: hidden;
+  border-right: 1px solid var(--line);
+  color: var(--cf-mut);
+  text-align: right;
+  user-select: none;
+}
+
+.ed-code {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
   resize: none;
+}
+
+.ed-code-status {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding: 6px 10px;
+  border-top: 1px solid var(--line);
+  color: var(--cf-mut);
+  font-size: .7rem;
 }
 
 .ed-workspace [hidden] {

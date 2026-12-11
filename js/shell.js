@@ -2,7 +2,7 @@
 // Intro : après 1,2 s la navbar se déploie depuis la gauche,
 // puis 0,8 s plus tard le header descend depuis le haut.
 // L'intro ne se joue qu'une fois par session (et jamais avec « réduire les animations »).
-const seenIntro = (() => { try { const v = sessionStorage.getItem("fe_intro"); sessionStorage.setItem("fe_intro", "1"); return v === "1" || matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } })();
+const seenIntro = window.DeployEditorRoute || (() => { try { const v = sessionStorage.getItem("fe_intro"); sessionStorage.setItem("fe_intro", "1"); return v === "1" || matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } })();
 
 window.setTimeout(() => {
     document.body.classList.remove("loading-screen");
@@ -14,7 +14,7 @@ window.setTimeout(() => {
 }, seenIntro ? 0 : 1200);
 
 window.lucide?.createIcons();
-window.setTimeout(() => showPage(fromHash() || "Accueil"), seenIntro ? 0 : 1300);
+window.setTimeout(() => showPage(window.DeployEditorRoute ? "Éditeur" : fromHash() || "Accueil"), seenIntro ? 0 : 1300);
 
 function setCollapsed(collapsed) {
     document.body.classList.toggle("nav-collapsed", collapsed);
@@ -178,6 +178,18 @@ function renderPage(label) {
         return;
     }
 
+    if (label === "Éditeur" && !window.DeployEditorRoute) {
+        const { h, cur } = window.DP;
+        const url = editorUrl(cur());
+        contentBody.append(h("section", { class: "page-view app-view editor-launch" },
+            h("h1", {}, "Éditeur"),
+            url
+                ? h("p", {}, "L’éditeur est disponible à l’adresse ", h("a", { href: url, target: "_blank", rel: "opener" }, url))
+                : h("p", {}, "Sélectionnez un projet pour ouvrir son éditeur."),
+            !url && window.DP.btn("Sélectionner un projet", "folder-git-2", () => document.getElementById("project-switcher").click())));
+        return;
+    }
+
     const page = document.createElement("section");
     page.className = "page-view app-view";
 
@@ -207,17 +219,33 @@ function fromHash() {
     const s = location.hash.slice(1);
     return [...document.querySelectorAll(".nav-item")].map((i) => i.querySelector("span")?.textContent.trim()).find((l) => l && slug(l) === s);
 }
-window.addEventListener("hashchange", () => { const l = fromHash(); if (l) showPage(l); });
+function editorUrl(repo) {
+    if (!/^[A-Za-z0-9-]+\/[A-Za-z0-9_.-]+$/.test(repo || "")) return "";
+    return new URL("editeur/" + repo.replace("/", "~"), document.baseURI).href;
+}
+
+window.addEventListener("hashchange", () => {
+    if (window.DeployEditorRoute) return;
+    const label = fromHash();
+    if (label) showPage(label);
+});
 
 document.querySelectorAll(".nav-item").forEach((item) => {
     item.addEventListener("click", (event) => {
         event.preventDefault();
+        if (window.DeployEditorRoute) return;
         const label = item.querySelector("span")?.textContent.trim();
         if (!label) return;
+        if (label === "Éditeur") {
+            const url = editorUrl(window.DP.cur());
+            if (url) window.open(url, "_blank");
+        }
         if (location.hash === "#" + slug(label)) showPage(label);
         else location.hash = slug(label);
     });
 });
+
+document.querySelector(".editor-theme").addEventListener("click", () => document.getElementById("theme-toggle").click());
 
 const searchbar = document.getElementById("searchbar");
 const searchInput = searchbar.querySelector(".search-input");

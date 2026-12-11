@@ -91,7 +91,8 @@ function createServer() {
       }
       // Fichiers statiques : liste blanche appliquée au chemin RÉSOLU (et non au chemin brut),
       // sinon `/css/..%2F.env` passerait le filtre puis serait normalisé vers `.env`.
-      let rel; try { rel = decodeURIComponent(p === '/' ? '/index.html' : p); } catch { return json(res, 404, { error: 'Ressource introuvable' }); }
+      const editor = /^\/editeur(?:\/[A-Za-z0-9-]+~[A-Za-z0-9_.-]+)?\/?$/.test(p);
+      let rel; try { rel = decodeURIComponent(p === '/' || editor ? '/index.html' : p); } catch { return json(res, 404, { error: 'Ressource introuvable' }); }
       const file = path.resolve(ROOT, '.' + rel), top = path.relative(ROOT, file).split(path.sep)[0];
       if (rel.includes('\0') || !file.startsWith(ROOT + path.sep) || !PUBLIC.has(top) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) return json(res, 404, { error: 'Ressource introuvable' });
       res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Frame-Options': 'DENY' });

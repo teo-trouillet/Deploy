@@ -63,3 +63,17 @@ test('HTTP : pas de traversée de chemin (%2F) vers .env / server', async () => 
     assert.strictEqual((await fetch(b + '/js/app.js')).status, 200);
   } finally { srv.close(); if (!had) fs.unlinkSync(env); }
 });
+
+test('HTTP : liens directs vers l’éditeur de projet', async () => {
+  const srv = createServer().listen(0);
+  const base = 'http://127.0.0.1:' + srv.address().port;
+  try {
+    for (const route of ['/editeur', '/editeur/octocat~demo']) {
+      const response = await fetch(base + route);
+      assert.strictEqual(response.status, 200);
+      assert.match(await response.text(), /DeployEditorRoute/);
+    }
+    const invalid = await fetch(base + '/editeur/octocat%2Fdemo');
+    assert.strictEqual(invalid.status, 404);
+  } finally { srv.close(); }
+});

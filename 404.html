@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Page introuvable · Deploy</title>
+  <script>
+    // GitHub Pages sert ce fichier pour les URL de projet ouvertes directement.
+    (() => {
+      const match = /^(.*\/)editeur(?:\/([A-Za-z0-9-]+~[A-Za-z0-9_.-]+))?\/?$/.exec(location.pathname);
+      if (!match) return;
+      const app = new URL(match[1], location.origin);
+      app.searchParams.set("editeur", match[2] || "");
+      location.replace(app);
+    })();
+  </script>
+</head>
+<body>
+  <main>
+    <h1>Page introuvable</h1>
+    <p>Pour ouvrir l’éditeur, sélectionnez un projet dans Deploy.</p>
+    <a href="/Deploy/">Retour à Deploy</a>
+  </main>
+</body>
+</html>

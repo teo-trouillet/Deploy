@@ -221,7 +221,7 @@ const repos = async (force) => {
   for (let pg = 1; pg <= 5; pg++) { const r = await gh(`/user/repos?sort=pushed&per_page=100&affiliation=owner,collaborator,organization_member&page=${pg}`); all = all.concat(r); if (r.length < 100) break; }
   return (S.repos = all);
 };
-const cur = () => LS("fe_repo");
+const cur = () => window.DeployEditorRoute?.repo || LS("fe_repo");
 
 function setProfile(u) {
   S.user = u;
@@ -446,7 +446,8 @@ async function render(target) {
   root.append(box);
   const sk = h("div", { class: "fe-skel", "aria-hidden": "true" }, h("i"), h("i"), h("i")); box.append(sk);
   try {
-    if (label !== "Git" && !LS("fe_token") && !S.proxy && !["Sécurité"].includes(label))
+    if (label === "Éditeur" && window.DeployEditorRoute) await fn(box);
+    else if (label !== "Git" && !LS("fe_token") && !S.proxy && !["Sécurité"].includes(label))
       box.append(onboarding());
     else if (PROJ.includes(label) && !cur()) box.append(h("div", { class: "fe-card" }, "Aucun projet sélectionné.", btn("Sélectionner un projet", "folder-git-2", () => document.getElementById("project-switcher").click(), "primary")));
     else { if (PROJ.includes(label) && label !== "Éditeur" && window.DP.projBar) await window.DP.projBar(box, label); await fn(box); }
@@ -472,10 +473,10 @@ document.addEventListener("keydown", (e) => {
 });
 // Backend optionnel : si /api/me répond, le token reste côté serveur (OAuth) ; sinon mode « token local ».z
 const localLogin = () => LS("fe_token") && gh("/user").then(setProfile).catch(() => {});
-(location.hostname.endsWith(".github.io") || location.protocol === "file:" ? Promise.reject() : fetch("/api/me")).then((r) => r.json().then((d) => {
+const authReady = (location.hostname.endsWith(".github.io") || location.protocol === "file:" ? Promise.reject() : fetch("/api/me")).then((r) => r.json().then((d) => {
   S.backend = !!d.backend; S.oauth = !!d.oauth;
-  if (r.ok) { S.proxy = true; return gh("/user").then(setProfile).then(() => S.cur && render(S.cur)); }
+  if (r.ok) { S.proxy = true; return gh("/user").then(setProfile).then(() => !window.DeployEditorRoute && S.cur && render(S.cur)); }
   return localLogin();
 })).catch(localLogin);
-window.DP = { h, ic, btn, gh, act, toast, ago, dur, S, SET, LS, cur, icons, deploy, setupAuto, makeWF, render, go, toB64, fromB64, match, dotOf, repos, VIEWS, loading, TEMPLATES, upsertVar };
+window.DP = { h, ic, btn, gh, act, toast, ago, dur, S, SET, LS, cur, icons, deploy, setupAuto, makeWF, render, go, toB64, fromB64, match, dotOf, repos, VIEWS, loading, TEMPLATES, upsertVar, authReady };
 })();
