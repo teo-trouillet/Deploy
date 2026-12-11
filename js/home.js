@@ -44,12 +44,16 @@ function quickAccess() {
 
 function changeEntry(change) {
   const date = change.commit.committer.date;
+  const author = change.author?.login || change.commit.author?.name;
   const [title, ...lines] = change.commit.message.split("\n");
   const description = lines.join("\n").trim();
   return h("li", { class: "home-change" },
-    h("time", { datetime: date }, formatDate.format(new Date(date))),
+    h("div", { class: "home-change-meta" },
+      h("span", { class: "home-change-author" }, author || "Deploy"),
+      h("time", { datetime: date }, formatDate.format(new Date(date)))),
     h("h3", {}, h("a", { href: repoUrl + "/commit/" + encodeURIComponent(change.sha), target: "_blank", rel: "noopener" }, title)),
-    description && h("p", {}, description));
+    description && h("p", {}, description),
+    h("footer", {}, "Commit ", h("code", {}, change.sha.slice(0, 7))));
 }
 
 VIEWS.Accueil = (root) => {
@@ -66,7 +70,7 @@ VIEWS.Accueil = (root) => {
     quickAccess(),
     h("section", { class: "home-feed", "aria-labelledby": "home-changelog-title" },
       h("h2", { id: "home-changelog-title" }, ic("scroll-text"), "Changelog"),
-      h("div", { class: "home-timeline" }, list, pagination))));
+      list, pagination)));
 
   const request = new AbortController();
   const observer = typeof IntersectionObserver === "function" ? new IntersectionObserver((entries) => {
