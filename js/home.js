@@ -4,6 +4,8 @@ const { h, ic, btn, LS, SET, S, go, VIEWS } = D;
 const repoUrl = "https://github.com/teo-trouillet/Deploy";
 const commitsUrl = "https://api.github.com/repos/teo-trouillet/Deploy/commits";
 const pageSize = 10;
+const formatToday = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+const formatTime = new Intl.DateTimeFormat("fr-FR", { timeStyle: "short" });
 const formatDate = new Intl.DateTimeFormat("fr-FR", { dateStyle: "long" });
 
 const recentKey = () => S.user && "fe_recent_projects_" + (S.user.id || S.user.login.toLowerCase());
@@ -29,14 +31,15 @@ D.rememberProject = (name) => {
 function quickAccess() {
   const names = recentProjects();
   return h("aside", { class: "home-quick", "aria-labelledby": "home-quick-title" },
-    h("h2", { id: "home-quick-title" }, "Accès rapide"),
-    h("div", { class: "home-quick-card" },
-      h("h3", {}, "Projets ouverts récemment"),
-      names.length ? h("ul", {}, names.map((name) => h("li", {},
-        h("button", { type: "button", class: "home-project", onclick: () => D.setProject(name) },
-          ic("folder-git-2"), h("span", {}, name), ic("arrow-up-right")))))
-        : h("p", { class: "fe-meta" }, S.user ? "Aucun projet ouvert récemment." : "Connectez-vous pour retrouver vos projets."),
-      btn(S.user ? "Tous les projets" : "Connecter GitHub", S.user ? "layout-grid" : "github", () => go(S.user ? "Projets" : "Git"))));
+    h("div", { class: "home-quick-heading" },
+      h("h2", { id: "home-quick-title" }, "Accès rapide"),
+      S.user && h("button", { type: "button", class: "home-quick-new", title: "Nouveau projet", "aria-label": "Nouveau projet",
+        onclick: () => Deploy.action("new") }, "+")),
+    names.length ? h("ul", { "aria-label": "Projets ouverts récemment" }, names.map((name) => h("li", {},
+      h("button", { type: "button", class: "home-project", onclick: () => D.setProject(name) },
+        ic("folder-git-2"), h("span", {}, name)))))
+      : h("p", { class: "fe-meta" }, S.user ? "Aucun projet ouvert récemment." : "Connectez-vous pour retrouver vos projets."),
+    btn(S.user ? "Tous les projets" : "Connecter GitHub", S.user ? null : "github", () => go(S.user ? "Projets" : "Git"), "home-quick-link"));
 }
 
 function changeEntry(change) {
@@ -50,16 +53,20 @@ function changeEntry(change) {
 }
 
 VIEWS.Accueil = (root) => {
-  root.parentElement.querySelector("h1").textContent = S.user ? "Bonjour " + S.user.login : "Bonjour";
+  const now = new Date();
 
   const list = h("ol", { class: "home-changes" });
   const status = h("p", { class: "fe-meta", role: "status" });
   const more = btn("Charger la suite", null, loadPage);
   const pagination = h("div", { class: "home-pagination" }, status, more);
   root.append(h("div", { class: "home-layout" },
+    h("header", { class: "home-hero" },
+      h("h1", {}, S.user ? "Bonjour " + S.user.login : "Bonjour"),
+      h("time", { datetime: now.toISOString() }, formatToday.format(now) + " · " + formatTime.format(now))),
+    quickAccess(),
     h("section", { class: "home-feed", "aria-labelledby": "home-changelog-title" },
-      h("h2", { id: "home-changelog-title" }, "Changelog"), list, pagination),
-    quickAccess()));
+      h("h2", { id: "home-changelog-title" }, ic("scroll-text"), "Changelog"),
+      h("div", { class: "home-timeline" }, list, pagination))));
 
   const request = new AbortController();
   const observer = typeof IntersectionObserver === "function" ? new IntersectionObserver((entries) => {
@@ -79,7 +86,7 @@ VIEWS.Accueil = (root) => {
     if (loading || finished || request.signal.aborted) return;
     loading = true;
     observer?.unobserve(pagination);
-    more.disabled = true;
+    more.hidden = true;
     status.textContent = "Chargement des modifications…";
     let observeNext = false;
     try {
@@ -102,9 +109,9 @@ VIEWS.Accueil = (root) => {
       if (request.signal.aborted) return;
       status.textContent = "Impossible de charger le changelog.";
       more.textContent = "Réessayer";
+      more.hidden = false;
     } finally {
       loading = false;
-      more.disabled = false;
       if (observeNext) observer?.observe(pagination);
     }
   }

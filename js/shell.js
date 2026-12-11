@@ -174,11 +174,12 @@ function renderPage(label) {
     const page = document.createElement("section");
     page.className = "page-view app-view";
 
-    const heading = document.createElement("h1");
-    heading.textContent = label;
-
-    page.append(heading);
-    if (label !== "Accueil") {
+    if (label === "Accueil") {
+        page.classList.add("home-view");
+    } else {
+        const heading = document.createElement("h1");
+        heading.textContent = label;
+        page.append(heading);
         const description = document.createElement("p");
         description.textContent = pageDescriptions[label] || `Section ${label}.`;
         page.append(description);
