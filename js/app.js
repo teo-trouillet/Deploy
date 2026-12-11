@@ -446,7 +446,8 @@ async function render(target) {
   if (!fn) return;
   const box = h("div");
   root.append(box);
-  const sk = h("div", { class: "fe-skel", "aria-hidden": "true" }, h("i"), h("i"), h("i")); box.append(sk);
+  const sk = h("div", { class: "fe-skel", "aria-hidden": "true" }, h("i"), h("i"), h("i"));
+  if (label !== "Accueil") box.append(sk);
   try {
     if (!["Accueil", "Git", "Sécurité"].includes(label) && !LS("fe_token") && !S.proxy)
       box.append(onboarding());
